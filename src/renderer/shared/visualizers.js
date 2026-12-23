@@ -42,12 +42,15 @@ function cached(st, key, o, make) {
   return gr;
 }
 
+/** No more columns than fit with a visible bar and a gap each. */
+const fit = (n, o, sides = 1) => Math.max(4, Math.min(n, Math.floor(o.w / (2.6 * o.dpr) / sides)));
+
 // ---------------------------------------------------------------- Bars
 const bars = {
   id: 'bars',
   name: 'Bars',
   draw(g, f, o, st) {
-    const n = Math.round(lerp(16, 128, o.density));
+    const n = fit(Math.round(lerp(16, 128, o.density)), o);
     st.v = resample(f.bands, n, st.v);
     const base = o.h;
     const maxH = o.h * 0.9;
@@ -81,7 +84,7 @@ const mirror = {
   id: 'mirror',
   name: 'Mirror',
   draw(g, f, o, st) {
-    const half = Math.round(lerp(12, 96, o.density));
+    const half = fit(Math.round(lerp(12, 96, o.density)), o, 2);
     st.v = resample(f.bands, half, st.v);
     const n = half * 2;
     const cy = o.h / 2;
@@ -104,7 +107,7 @@ const blocks = {
   id: 'blocks',
   name: 'Blocks',
   draw(g, f, o, st) {
-    const n = Math.round(lerp(12, 64, o.density));
+    const n = fit(Math.round(lerp(12, 64, o.density)), o);
     st.v = resample(f.bands, n, st.v);
     st.p = resample(f.peaks, n, st.p);
     const bw = o.w / n;

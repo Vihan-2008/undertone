@@ -121,7 +121,7 @@ Fourteen styles, all free. Value and order used everywhere (grid, tray submenu, 
 
 | # | value | Name | Drawing | Density 0 to 100 maps to | Feather into wallpaper |
 |---|---|---|---|---|---|
-| 1 | `bars` | Bars | Vertical bars from the baseline, vertical gradient low to high, with a thin falling cap where each last reached | 16 to 128 bars | Left and right 8 % |
+| 1 | `bars` | Bars | Vertical bars from the baseline, vertical gradient low to high, with a thin falling cap where each last reached | 16 to 128 bars, fewer when narrow | Left and right 8 % |
 | 2 | `mirror` | Mirror | Bars mirrored about the horizontal centre line, bass in the middle | 12 to 96 bars per side | Left and right 8 % |
 | 3 | `blocks` | Blocks | LED segments, 10 px rows, colour by row height | 12 to 64 columns | Left and right 8 % |
 | 4 | `ring` | Ring | Spokes around a circle, radius 26 % of the short side | 32 to 180 spokes | None needed |
@@ -565,7 +565,7 @@ Always visible, always live, always the real engine.
 | Select | `.select` | Native `<select>`, 28 px, `--ink-2` fill, 1 px `--rule`, chevron at right |
 | Button | `.btn` | 28 px, 12 px side padding, 1 px `--rule-strong` border, transparent; hover `--ink-2`, pressed `--ink-3`. `.btn--quiet`: no border, paper-2 text, paper on hover |
 | Colour well | `.well` + `.hexfield` | 28 px square native colour input, plus a 76 px hex field (Bahnschrift, upper case). Invalid hex: field keeps focus, reverts on blur |
-| Style tile | `.style-tile` | Radio. Thumb 111 x 44 on `--ink-2`, name below (13 px, 20 px line). Selected: 2 px vermilion outline inside the thumb, name in paper. Grid 4 x 111 px, gaps 12 / 8 |
+| Style tile | `.style-tile` | Radio. Thumb 86 x 44 on `--ink-2`, name below (13 px, 20 px line). Selected: 2 px vermilion outline inside the thumb, name in paper. Grid 5 across, 14 tiles in 3 rows, so all show at the default size, gaps 12 / 8 |
 | Face tile | `.face-tile` | Radio. Thumb 152 x 72, same selection rule. Grid 3 x 152 px |
 | Swatch | `.swatch` | Radio. Chip 20 px tall showing the three stops as hard thirds, name below. Selected: 2 px vermilion outline offset 2 px. Grid of 4 |
 | Hotkey | `.hotkey` | Button showing key caps (`kbd`: 1 px border, Bahnschrift 12, 20 px line) |
