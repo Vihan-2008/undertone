@@ -186,6 +186,7 @@ export class Loop {
     this.fps = 60;
     this.raf = 0;
     this.last = 0;
+    this.sample = false; // the caller draws a sample while nothing plays
     this.tick = this.tick.bind(this);
   }
 
@@ -214,7 +215,7 @@ export class Loop {
   tick(now) {
     this.raf = requestAnimationFrame(this.tick);
     // Nothing coming through: 20 fps is plenty for the resting line.
-    const fps = this.frame.silent && this.frame.level < 0.01 ? Math.min(20, this.fps) : this.fps;
+    const fps = !this.sample && this.frame.silent && this.frame.level < 0.01 ? Math.min(20, this.fps) : this.fps;
     const minGap = 1000 / fps - 1.5;
     if (this.last && now - this.last < minGap) return;
     const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 1 / 60;

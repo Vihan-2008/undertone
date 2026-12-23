@@ -558,9 +558,18 @@ const peaks = [{ at: 0, v: -90 }, { at: 0, v: -90 }];
 const levelBars = $$('.status__level i');
 let silentSince = 0;
 
+// With nothing playing, the preview draws a sample, so a style can be chosen by watching it move.
+const sampleFrame = createFrame();
+const stillness = matchMedia('(prefers-reduced-motion: reduce)');
+const showsSample = () => body.dataset.tab === 'visualizer' && !stillness.matches && silentSince && performance.now() - silentSince > 1500;
+
 const loop = new Loop(audio, (f, dt) => {
   const tab = body.dataset.tab;
-  if (tab !== 'clock' && tab !== 'lyrics') vizStage.render(f);
+  loop.sample = !!showsSample();
+  if (loop.sample) {
+    synthFrame(sampleFrame, sampleFrame.time + dt, dt);
+    vizStage.render(sampleFrame);
+  } else if (tab !== 'clock' && tab !== 'lyrics') vizStage.render(f);
   if (tab === 'visualizer') stepTiles(dt);
   if (tab === 'audio') renderMeter(f);
   if (tab === 'lyrics') {
@@ -813,7 +822,7 @@ function renderStatus() {
     b.textContent = `Couldn't open ${info.audioProblem.label || 'the input device'}.`;
     el.replaceChildren(b, ' Using System audio.');
   } else if (status === 'silent') {
-    $('#status-silent').textContent = `Silent. Nothing is coming through ${sourceLabel(settings.audio.source)}.`;
+    $('#status-silent').textContent = `Silent. Nothing is coming through ${sourceLabel(settings.audio.source)}.${loop.sample ? ' The preview is playing a sample.' : ''}`;
   }
   void f;
 }

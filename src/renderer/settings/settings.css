@@ -335,3 +335,6 @@ img.preview__player-cover:not([src]) + .preview__player-cover--empty { display: 
 /* clock rows with the clock off; the face grid follows */
 .face-grid.is-disabled { opacity: .4; pointer-events: none; }
 .swatch__chip--none { background: repeating-linear-gradient(135deg, var(--ink-3) 0 4px, var(--ink-2) 4px 8px) !important; }
+
+/* No cover: the same bare record as the full-screen player. */
+.preview__player-cover--empty { border: 0; clip-path: circle(50%); background: radial-gradient(circle, var(--ink) 3%, var(--vermilion) 3.5% 23%, transparent 23.5%), repeating-radial-gradient(circle, #1b1a18 0 1.5px, #11110f 1.6px 3px); }

@@ -9,7 +9,7 @@
   --rule-strong: #4a4843;  /* control borders on hover */
   --paper: #efebe2;        /* primary text, focus ring */
   --paper-2: #aaa59b;      /* secondary text, values */
-  --paper-3: #77736b;      /* tertiary text, disabled. Never for body copy */
+  --paper-3: #8d887f;      /* tertiary text, disabled. Never for body copy */
   --vermilion: #eb4a22;    /* the one accent: current choice, on, error mark */
   --vermilion-ink: #1a0803;/* text on a vermilion fill */
 
@@ -18,7 +18,7 @@
   --font-instrument: Bahnschrift, "Segoe UI Variable Display", "Segoe UI", sans-serif;
   --font-liner: "Sitka Display", "Sitka Heading", Sitka, "Sitka Text", Georgia, serif;
 
-  --text-11: 11px; --text-12: 12px; --text-13: 13px; --text-15: 15px;
+  --text-11: 12px; --text-12: 13px; --text-13: 14px; --text-15: 15px;
   --text-18: 18px; --text-22: 22px;
 
   /* space: 4px base */
