@@ -9,6 +9,10 @@ export const THEMES = {
   moss: { name: 'Moss', stops: ['#1f4d2e', '#6fbf4a', '#e6f58a'] },
   sodium: { name: 'Sodium', stops: ['#5c3b00', '#f2a413', '#fff1b0'] },
   prism: { name: 'Prism', stops: ['#2b6bff', '#e0457b', '#ffc94a'] },
+  dusk: { name: 'Dusk', stops: ['#3a1c71', '#d0508f', '#ffb88a'] },
+  glacier: { name: 'Glacier', stops: ['#1b3a6b', '#6aa6e8', '#eaf6ff'] },
+  violet: { name: 'Violet', stops: ['#2a1466', '#8a5cf0', '#e3d0ff'] },
+  neon: { name: 'Neon', stops: ['#5b16d0', '#0fb8c9', '#c8ff5a'] },
 };
 export const THEME_NAMES = { ...Object.fromEntries(Object.entries(THEMES).map(([k, t]) => [k, t.name])), custom: 'Custom', cover: 'From cover' };
 

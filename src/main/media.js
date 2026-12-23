@@ -92,6 +92,7 @@ class Media extends EventEmitter {
           status: msg.status,
           position: msg.position,
           duration: Math.max(0, msg.end - msg.start),
+          canSeek: !!msg.canSeek,
           updatedAt: msg.updated > 0 ? msg.updated + skew : Date.now(),
         };
         break;
@@ -122,7 +123,14 @@ class Media extends EventEmitter {
     return { available, track, timeline, error };
   }
 
-  command(cmd) {
+  command(cmd, arg) {
+    if (cmd === 'seek') {
+      const tl = this.state.timeline;
+      if (!this.proc || !tl || !tl.canSeek || !Number.isFinite(arg)) return;
+      const at = Math.min(Math.max(0, arg), Math.max(0, tl.duration - 1));
+      this.proc.stdin.write(`seek ${Math.round(at * 1000)}\n`);
+      return;
+    }
     if (!['toggle', 'play', 'pause', 'next', 'prev'].includes(cmd)) return;
     if (this.proc) this.proc.stdin.write(cmd + '\n');
   }

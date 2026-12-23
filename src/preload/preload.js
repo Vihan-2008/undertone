@@ -20,7 +20,7 @@ contextBridge.exposeInMainWorld('undertone', {
   },
   media: {
     get: () => ipcRenderer.invoke('media:get'),
-    command: (cmd) => ipcRenderer.send('media:command', cmd),
+    command: (cmd, arg) => ipcRenderer.send('media:command', cmd, arg),
     onState: on('media:state'),
     onCover: on('media:cover'),
     onLyrics: on('lyrics:state'),

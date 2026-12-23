@@ -33,6 +33,11 @@ body[data-controls="hidden"] .player { cursor: none; }
 .progress { margin-top: 2.6vh; display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 1.2vh; font: 400 1.4vh/1 var(--font-instrument); font-variant-numeric: tabular-nums; color: rgba(239,235,226,.78); }
 .progress__bar { position: relative; height: 2px; background: rgba(239,235,226,.24); }
 .progress__bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--at, 0%); background: var(--paper); }
+/* When the player allows it, the bar can be clicked or dragged. It takes hits above and below its 2 px. */
+body[data-seek="on"] .progress__bar { cursor: pointer; touch-action: none; }
+body[data-seek="on"] .progress__bar::before { content: ""; position: absolute; left: -.6vh; right: -.6vh; top: -1.5vh; bottom: -1.5vh; }
+.progress__knob { position: absolute; left: var(--at, 0%); top: 50%; width: 3px; height: 1.8vh; margin-left: -1.5px; background: var(--paper); transform: translateY(-50%) scaleY(0); transition: transform var(--t-quick) var(--ease); }
+body[data-seek="on"] .progress__bar:is(:hover, :active, :focus-visible) .progress__knob { transform: translateY(-50%); }
 
 .transport { margin: 1.4vh 0 0 -1.5vh; display: flex; align-items: center; gap: .6vh; }
 .transport button { width: 5.2vh; height: 5.2vh; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--paper); cursor: pointer; opacity: .82; transition: opacity var(--t-quick) var(--ease); }
@@ -93,6 +98,8 @@ body[data-track="nothing"] img.player__cover, body[data-cover="none"] img.player
 /* lyrics: the column clips the lines that slide out of it */
 .lyrics { overflow: hidden; -webkit-mask-image: linear-gradient(180deg, transparent 0, transparent 9vh, #000 22vh, #000 66vh, transparent 75vh); mask-image: linear-gradient(180deg, transparent 0, transparent 9vh, #000 22vh, #000 66vh, transparent 75vh); }
 .lyrics__line[data-at="0"].is-gap { opacity: .52; }
+body[data-seek="on"] .lyrics__line { cursor: pointer; }
+body[data-seek="on"]:not([data-controls="hidden"]) .lyrics__line:not([data-at="0"]):hover { opacity: .8; }
 .lyrics__line { transition: opacity var(--t-slow) var(--ease), font-size var(--t-slow) var(--ease), line-height var(--t-slow) var(--ease), margin var(--t-slow) var(--ease); }
 
 

@@ -8,7 +8,7 @@ import { NowPlaying } from '../shared/nowplaying.js';
 const api = window.undertone;
 const $ = (s) => document.querySelector(s);
 const body = document.body;
-const COLOUR_ORDER = ['cover', 'ember', 'paper', 'tide', 'moss', 'sodium', 'prism', 'custom'];
+const COLOUR_ORDER = ['cover', 'ember', 'paper', 'tide', 'moss', 'sodium', 'prism', 'dusk', 'glacier', 'violet', 'neon', 'custom'];
 
 const audio = new AudioTap();
 const np = new NowPlaying();
@@ -106,7 +106,8 @@ function renderProgress() {
     return;
   }
   prog.style.visibility = '';
-  const p = np.position();
+  setSeekable(np.canSeek);
+  const p = dragAt == null ? np.position() : dragAt;
   const key = `${Math.floor(p)}|${Math.floor(tl.duration)}`;
   const bar = $('.progress__bar');
   bar.style.setProperty('--at', `${((p / tl.duration) * 100).toFixed(2)}%`);
@@ -116,6 +117,55 @@ function renderProgress() {
   $('.progress__total').textContent = fmt(tl.duration);
   bar.setAttribute('aria-valuemax', String(Math.round(tl.duration)));
   bar.setAttribute('aria-valuenow', String(Math.round(p)));
+  bar.setAttribute('aria-valuetext', `${fmt(p)} of ${fmt(tl.duration)}`);
+}
+
+// ---------------------------------------------------------------- jumping around in a song
+
+let dragAt = null; // where the pointer holds the bar, in seconds
+function setSeekable(on) {
+  if ((body.dataset.seek === 'on') === on) return;
+  body.dataset.seek = on ? 'on' : '';
+  const bar = $('.progress__bar');
+  bar.setAttribute('role', on ? 'slider' : 'progressbar');
+  if (on) bar.tabIndex = 0;
+  else bar.removeAttribute('tabindex');
+}
+
+{
+  const bar = $('.progress__bar');
+  const at = (e) => {
+    const r = bar.getBoundingClientRect();
+    return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * np.timeline.duration;
+  };
+  bar.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !np.canSeek) return;
+    bar.setPointerCapture(e.pointerId);
+    dragAt = at(e);
+    renderProgress();
+  });
+  bar.addEventListener('pointermove', (e) => {
+    if (dragAt == null || !np.canSeek) return;
+    dragAt = at(e);
+    renderProgress();
+  });
+  bar.addEventListener('pointerup', () => {
+    if (dragAt == null) return;
+    const to = dragAt;
+    dragAt = null;
+    np.seek(to);
+    renderProgress();
+  });
+  bar.addEventListener('pointercancel', () => {
+    dragAt = null;
+    renderProgress();
+  });
+  $('.lyrics__track').addEventListener('click', (e) => {
+    const li = e.target.closest('.lyrics__line');
+    if (!li || !np.canSeek || body.dataset.lyrics !== 'ready') return;
+    const line = np.lyrics.lines[[...li.parentElement.children].indexOf(li)];
+    if (line && line.t >= 0) np.seek(line.t - lyricOffset() + 0.05);
+  });
 }
 
 // ---------------------------------------------------------------- lyrics
@@ -280,6 +330,16 @@ function leave() {
 window.addEventListener('keydown', (e) => {
   wake();
   if (e.ctrlKey || e.altKey || e.metaKey) return;
+  // With the progress bar focused, the arrows move through the song instead of between songs.
+  if (e.target === $('.progress__bar') && np.canSeek) {
+    const step = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5, PageDown: -30, PageUp: 30, Home: -1e6, End: 1e6 }[e.key];
+    if (step) {
+      e.preventDefault();
+      np.seek(np.position() + step);
+      renderProgress();
+      return;
+    }
+  }
   switch (e.key) {
     case ' ':
       e.preventDefault();
@@ -317,6 +377,7 @@ $('.transport').addEventListener('click', (e) => {
 // ---------------------------------------------------------------- wiring
 
 np.addEventListener('track', () => {
+  dragAt = null;
   lyricKey = null;
   renderTrack();
 });

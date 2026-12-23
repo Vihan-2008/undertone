@@ -62,6 +62,17 @@ const bars = {
       g.roundRect(i * bw + gap / 2, base - bh, bw - gap, bh, [r, r, 0, 0]);
     }
     g.fill();
+    // Caps hang where each bar last reached, then fall.
+    st.p = resample(f.peaks, n, st.p);
+    const cap = Math.max(1, 1.5 * o.dpr);
+    g.globalAlpha = 0.75;
+    g.beginPath();
+    for (let i = 0; i < n; i++) {
+      const y = base - st.p[i] * maxH - 3 * o.dpr;
+      if (st.p[i] > st.v[i] + 0.02) g.rect(i * bw + gap / 2, y - cap, bw - gap, cap);
+    }
+    g.fill();
+    g.globalAlpha = 1;
   },
 };
 
@@ -481,6 +492,186 @@ const terrain = {
   },
 };
 
+// ---------------------------------------------------------------- Groove
+// A record seen from the side: every ring is a moment of the song, cut at the label and
+// carried outward, so the last few seconds are always on the disc.
+const GROOVE_P = 96;
+const GROOVE_COS = Float32Array.from({ length: GROOVE_P }, (_, i) => Math.cos((i / GROOVE_P) * TAU));
+const GROOVE_SIN = Float32Array.from({ length: GROOVE_P }, (_, i) => Math.sin((i / GROOVE_P) * TAU));
+const groove = {
+  id: 'groove',
+  name: 'Groove',
+  draw(g, f, o, st) {
+    const N = Math.round(lerp(10, 34, o.density));
+    const every = 1 / 9; // seconds between rings
+    st.rings = st.rings || [];
+    st.acc = (st.acc || 0) + f.dt;
+    st.turn = ((st.turn || 0) + f.dt * 0.35) % TAU;
+    if (st.acc >= every || !st.rings.length) {
+      st.acc = st.acc >= every * 2 ? 0 : Math.max(0, st.acc - every);
+      const old = st.rings.length >= N ? st.rings.pop() : null;
+      st.rings.unshift({ v: resample(f.bands, GROOVE_P / 2, old && old.v), a: st.turn });
+      st.rings.length = Math.min(st.rings.length, N);
+    }
+    resample(f.bands, GROOVE_P / 2, st.rings[0].v); // the newest ring is live
+    const rx = Math.min(o.w * 0.48, o.h * 1.5);
+    const ry = Math.min(o.h * 0.36, rx * 0.34);
+    const cx = o.w / 2, cy = o.h * 0.6;
+    const amp = o.h * 0.42;
+    const shift = st.acc / every;
+    g.lineJoin = 'round';
+    // Far half first, near half last, so the near ridges stand in front.
+    for (const near of [0, 1]) {
+      for (let q = 0; q < st.rings.length; q++) {
+        const j = near ? q : st.rings.length - 1 - q;
+        const u = clamp((j === 0 ? 0 : j - 1 + shift) / (N - 1), 0, 1); // 0 label .. 1 rim
+        const rr = 0.24 + 0.76 * u;
+        const ring = st.rings[j];
+        const lift = amp * (1 - u * 0.72);
+        g.beginPath();
+        for (let i = 0; i <= GROOVE_P / 2; i++) {
+          const k = (near ? 0 : GROOVE_P / 2) + i; // sin > 0 is the near side
+          const t = k % GROOVE_P;
+          // Bass rises at the back and the sound runs down both sides to the front.
+          const b = Math.abs(((t + GROOVE_P * 0.75) % GROOVE_P) - GROOVE_P / 2);
+          const x = cx + GROOVE_COS[t] * rx * rr;
+          const y = cy + GROOVE_SIN[t] * ry * rr - ring.v[Math.min(GROOVE_P / 2 - 1, b)] * lift;
+          if (i === 0) g.moveTo(x, y);
+          else g.lineTo(x, y);
+        }
+        g.strokeStyle = rgba(o, 1 - u * 0.9, (near ? 0.9 : 0.55) * (1 - u * 0.72));
+        g.lineWidth = (j === 0 ? 2.2 : 1.2) * o.dpr;
+        g.stroke();
+      }
+      if (!near) {
+        // The label, with its spindle hole
+        const lr = 0.2 * (1 + f.beat * 0.06);
+        g.fillStyle = rgba(o, 0.5, 0.92);
+        g.beginPath();
+        g.ellipse(cx, cy, rx * lr, ry * lr, 0, 0, TAU);
+        g.ellipse(cx, cy, rx * 0.018, ry * 0.018 + o.dpr, 0, 0, TAU, true);
+        g.fill();
+        g.strokeStyle = rgba(o, 1, 0.8);
+        g.lineWidth = o.dpr;
+        g.beginPath();
+        g.ellipse(cx, cy, rx * lr * 0.72, ry * lr * 0.72, 0, st.turn * 4, st.turn * 4 + 1.1);
+        g.stroke();
+      }
+    }
+  },
+};
+
+// ---------------------------------------------------------------- Silk
+// Many fine threads through the same two knots, each pulled by its own part of the sound.
+const silk = {
+  id: 'silk',
+  name: 'Silk',
+  draw(g, f, o, st) {
+    const n = Math.round(lerp(14, 60, o.density));
+    const P = 56;
+    st.v = resample(f.bands, n, st.v);
+    st.kick = lerp(st.kick || 0, f.beat, 0.2);
+    // Calm music drifts, loud music flows.
+    st.t = (st.t || 0) + f.dt * (0.35 + f.level * 1.1);
+    const cy = o.h / 2;
+    const t = st.t;
+    g.globalCompositeOperation = 'lighter';
+    g.lineWidth = Math.max(1, 0.9 * o.dpr);
+    g.lineJoin = 'round';
+    for (let k = 0; k < n; k++) {
+      const u = n > 1 ? k / (n - 1) : 0;
+      const pull = 0.16 + st.v[k] * (1.1 + u * 0.6) + f.level * 0.12 + st.kick * 0.1 * (1 - u);
+      const amp = o.h * 0.47 * Math.min(1, pull);
+      const ph = u * 4.4;
+      const wide = 5.2 + u * 2.4;
+      g.beginPath();
+      for (let i = 0; i <= P; i++) {
+        const x = i / P;
+        const env = Math.sin(Math.PI * x);
+        const y = cy + amp * env * (0.72 * Math.sin(x * wide + t + ph) + 0.28 * Math.sin(x * 10.2 - t * 1.35 + ph * 1.7));
+        if (i === 0) g.moveTo(0, y);
+        else g.lineTo(x * o.w, y);
+      }
+      g.strokeStyle = rgba(o, u, 0.2 + 0.5 * Math.min(1, st.v[k] * 1.4));
+      g.stroke();
+    }
+    g.globalCompositeOperation = 'source-over';
+  },
+};
+
+// ---------------------------------------------------------------- Stars
+// A drifting sky. Each star answers to its own pitch, and loud neighbours join into constellations.
+const stars = {
+  id: 'stars',
+  name: 'Stars',
+  draw(g, f, o, st) {
+    const n = Math.round(lerp(40, 190, o.density));
+    if (!st.s || st.s.length !== n) {
+      // Best of six darts: scattered, but with no clumps or holes.
+      st.s = [];
+      while (st.s.length < n) {
+        let best = null, far = -1;
+        for (let c = 0; c < 6; c++) {
+          const x = Math.random(), y = 0.05 + 0.9 * Math.random();
+          let near = 9;
+          for (const q of st.s) near = Math.min(near, ((q.x - x) * 3) ** 2 + (q.y - y) ** 2);
+          if (near > far) { far = near; best = { x, y }; }
+        }
+        st.s.push({ ...best, z: 0.35 + 0.65 * Math.random(), k: (Math.random() ** 1.4 * 32) | 0, b: 0, px: 0, py: 0 });
+      }
+    }
+    st.v = resample(f.bands, 32, st.v);
+    st.kick = lerp(st.kick || 0, f.beat, 0.35);
+    const s = st.s;
+    for (let i = 0; i < n; i++) {
+      const q = s[i];
+      q.x += f.dt * q.z * (0.008 + f.level * 0.03);
+      if (q.x > 1) q.x -= 1;
+      q.b = lerp(q.b, clamp(st.v[q.k] * 1.25, 0, 1), 0.25);
+      const push = 1 + st.kick * 0.05 * q.z;
+      q.px = o.w * (0.5 + (q.x - 0.5) * push);
+      q.py = o.h * (0.5 + (q.y - 0.5) * push);
+    }
+    // Lines between loud neighbours
+    const reach = Math.min(o.w * 0.12, o.h * 0.42);
+    const B = 4;
+    g.lineWidth = Math.max(1, 0.8 * o.dpr);
+    for (let b = 0; b < B; b++) {
+      g.strokeStyle = rgba(o, 0.35 + (b / B) * 0.5, 0.12 + b * 0.16);
+      g.beginPath();
+      for (let i = 0; i < n; i++) {
+        if (s[i].b < 0.22) continue;
+        for (let j = i + 1; j < n; j++) {
+          const dx = s[i].px - s[j].px;
+          if (dx > reach || dx < -reach) continue;
+          const dy = s[i].py - s[j].py;
+          const d = Math.sqrt(dx * dx + dy * dy);
+          if (d > reach) continue;
+          const a = Math.min(s[i].b, s[j].b) * (1 - d / reach) * 1.9;
+          if (Math.min(B - 1, (a * B) | 0) !== b || a < 0.12) continue;
+          g.moveTo(s[i].px, s[i].py);
+          g.lineTo(s[j].px, s[j].py);
+        }
+      }
+      g.stroke();
+    }
+    // The stars, in six brightness steps
+    const S = 6;
+    for (let b = 0; b < S; b++) {
+      g.fillStyle = rgba(o, 0.45 + (b / (S - 1)) * 0.55, 0.3 + (b / (S - 1)) * 0.7);
+      g.beginPath();
+      for (let i = 0; i < n; i++) {
+        const q = s[i];
+        if (Math.min(S - 1, (q.b * S) | 0) !== b) continue;
+        const r = (0.7 + q.z * 0.7 + q.b * 2.6 * q.z) * o.dpr;
+        g.moveTo(q.px + r, q.py);
+        g.arc(q.px, q.py, r, 0, TAU);
+      }
+      g.fill();
+    }
+  },
+};
+
 // ---------------------------------------------------------------- Meters
 const meters = {
   id: 'meters',
@@ -531,10 +722,11 @@ const meters = {
 
 bars.feather = mirror.feather = blocks.feather = waterfall.feather = terrain.feather = meters.feather = 'x';
 aurora.feather = 'xt';
-mirror.rest = wave.rest = ring.rest = orb.rest = meters.rest = 'middle';
+silk.feather = stars.feather = 'x';
+mirror.rest = wave.rest = ring.rest = orb.rest = groove.rest = silk.rest = stars.rest = meters.rest = 'middle';
 meters.noDensity = true;
 // Waterfall glows as one soft pass: at most 8 px and 35 % alpha.
 waterfall.glowCap = { px: 8, alpha: 0.35 };
 
-export const STYLES = [bars, mirror, blocks, ring, wave, aurora, orb, waterfall, particles, terrain, meters];
+export const STYLES = [bars, mirror, blocks, ring, wave, aurora, orb, waterfall, particles, terrain, groove, silk, stars, meters];
 export const STYLE_MAP = Object.fromEntries(STYLES.map((s) => [s.id, s]));

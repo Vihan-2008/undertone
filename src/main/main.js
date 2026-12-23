@@ -26,8 +26,8 @@ if (!app.requestSingleInstanceLock()) {
 const RENDERER = path.join(__dirname, '..', 'renderer');
 const PRELOAD = path.join(__dirname, '..', 'preload', 'preload.js');
 const WIDGETS = ['visualizer', 'clock'];
-const STYLES = [['bars', 'Bars'], ['mirror', 'Mirror'], ['blocks', 'Blocks'], ['ring', 'Ring'], ['wave', 'Wave'], ['aurora', 'Aurora'], ['orb', 'Orb'], ['waterfall', 'Waterfall'], ['particles', 'Particles'], ['terrain', 'Terrain'], ['meters', 'Meters']];
-const THEMES = [['ember', 'Ember'], ['paper', 'Paper'], ['tide', 'Tide'], ['moss', 'Moss'], ['sodium', 'Sodium'], ['prism', 'Prism'], ['custom', 'Custom'], ['cover', 'From cover']];
+const STYLES = [['bars', 'Bars'], ['mirror', 'Mirror'], ['blocks', 'Blocks'], ['ring', 'Ring'], ['wave', 'Wave'], ['aurora', 'Aurora'], ['orb', 'Orb'], ['waterfall', 'Waterfall'], ['particles', 'Particles'], ['terrain', 'Terrain'], ['groove', 'Groove'], ['silk', 'Silk'], ['stars', 'Stars'], ['meters', 'Meters']];
+const THEMES = [['ember', 'Ember'], ['paper', 'Paper'], ['tide', 'Tide'], ['moss', 'Moss'], ['sodium', 'Sodium'], ['prism', 'Prism'], ['dusk', 'Dusk'], ['glacier', 'Glacier'], ['violet', 'Violet'], ['neon', 'Neon'], ['custom', 'Custom'], ['cover', 'From cover']];
 const CLOCK_PAD = 44; // room for the clock's text shadow around its content
 const CLOCK_OUTLINE = { x: 16, y: 12 }; // arrange outline padding around the clock
 const VIS_PAD = { x: 56, y: 28 }; // room for the now-playing ink wash, which must fade out inside the window
@@ -504,6 +504,26 @@ function nextStyle() {
   settings.set({ visualizer: { style: ids[(i + 1) % ids.length] } });
 }
 
+/** "New style each song": a different style, picked at random, once the new title has settled. */
+let songTitle = null;
+let songTimer = null;
+function styleForSong(t) {
+  clearTimeout(songTimer);
+  if (!t || !t.title) return;
+  songTimer = setTimeout(() => {
+    const first = songTitle === null;
+    if (t.title === songTitle) return;
+    songTitle = t.title;
+    const { visualizer: v, fullscreen: fs } = settings.get();
+    if (first || !v.newEachSong) return;
+    const pick = (now) => {
+      const ids = STYLES.map((s) => s[0]).filter((id) => id !== now);
+      return ids[Math.floor(Math.random() * ids.length)];
+    };
+    settings.set({ visualizer: { style: pick(v.style) }, fullscreen: { style: pick(fs.style) } });
+  }, 900);
+}
+
 // ---------------------------------------------------------------- covered, watchdog
 
 function coverLoop() {
@@ -596,7 +616,7 @@ function updateTray() {
   let now = t && t.title ? (t.artist ? `${t.title} by ${t.artist}` : t.title) : 'Nothing playing';
   if (now.length > 48) now = now.slice(0, 47) + '…';
   // Rebuilding the menu while it is open closes it, so only rebuild when it would change.
-  const sig = JSON.stringify([now, run.paused, run.hidden, s.visualizer.enabled, s.clock.enabled, s.visualizer.style, s.visualizer.theme, s.hotkeys]);
+  const sig = JSON.stringify([now, run.paused, run.hidden, s.visualizer.enabled, s.clock.enabled, s.visualizer.style, s.visualizer.newEachSong, s.visualizer.theme, s.hotkeys]);
   if (sig === lastTrayMenu) return;
   lastTrayMenu = sig;
   const menu = Menu.buildFromTemplate([
@@ -611,6 +631,7 @@ function updateTray() {
     { label: run.paused ? 'Resume' : 'Pause', click: () => setPaused(!run.paused) },
     { type: 'separator' },
     { label: 'Style', submenu: STYLES.map(([id, name]) => ({ label: name, type: 'radio', checked: s.visualizer.style === id, click: () => settings.set({ visualizer: { style: id } }) })) },
+    { label: 'New style each song', type: 'checkbox', checked: s.visualizer.newEachSong, click: (i) => settings.set({ visualizer: { newEachSong: i.checked } }) },
     { label: 'Colours', submenu: THEMES.map(([id, name]) => ({ label: name, type: 'radio', checked: s.visualizer.theme === id, click: () => settings.set({ visualizer: { theme: id } }) })) },
     { type: 'separator' },
     { label: 'Quit Undertone', click: () => app.quit() },
@@ -741,7 +762,7 @@ function wireIpc() {
     resolveRegionDefaults();
   });
   ipcMain.handle('media:get', () => ({ ...media.publicState(), cover: media.state.cover, lyrics: lyricState }));
-  ipcMain.on('media:command', (_e, cmd) => media.command(cmd));
+  ipcMain.on('media:command', (_e, cmd, arg) => media.command(cmd, arg));
   ipcMain.handle('app:info', () => appInfo());
   ipcMain.handle('app:set-login', () => ({ packaged: app.isPackaged }));
   ipcMain.handle('wallpaper:get', () => {
@@ -949,6 +970,7 @@ app.whenReady().then(async () => {
   media.on('output', () => changed());
   media.on('track', (t) => {
     refreshLyrics(t);
+    styleForSong(t);
     updateTraySoon();
   });
   media.start();

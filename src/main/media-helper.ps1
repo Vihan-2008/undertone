@@ -3,7 +3,7 @@
 # media controls) and writes one JSON object per line to stdout.
 # Also watches the audio outputs: which one is the Windows default (System audio
 # is a loopback of that one) and which are playing sound.
-# Reads commands from stdin, one per line: toggle | play | pause | next | prev
+# Reads commands from stdin, one per line: toggle | play | pause | next | prev | seek <milliseconds>
 # Exits when stdin closes (the app quit or crashed).
 
 $ErrorActionPreference = 'Stop'
@@ -223,6 +223,11 @@ while ($true) {
           'pause'  { $null = Await ($session.TryPauseAsync()) ([bool]) }
           'next'   { $null = Await ($session.TrySkipNextAsync()) ([bool]) }
           'prev'   { $null = Await ($session.TrySkipPreviousAsync()) ([bool]) }
+          { $_ -match '^seek \d{1,9}$' } {
+            $ticks = [long]$cmd.Substring(5) * 10000
+            # The player's page has already moved; if the player refused, send the real place again.
+            if (-not (Await ($session.TryChangePlaybackPositionAsync($ticks)) ([bool]))) { $lastTimeline = $null }
+          }
         }
       }
     } catch { Emit @{ type = 'error'; message = "Command '$cmd' failed: $($_.Exception.Message)" } }
@@ -255,11 +260,12 @@ while ($true) {
         }
       }
       $tl = $session.GetTimelineProperties()
-      $tlKey = "$status|$($tl.Position.Ticks)|$($tl.EndTime.Ticks)|$($tl.LastUpdatedTime.UtcTicks)"
+      $canSeek = [bool]$info.Controls.IsPlaybackPositionEnabled
+      $tlKey = "$status|$canSeek|$($tl.Position.Ticks)|$($tl.EndTime.Ticks)|$($tl.LastUpdatedTime.UtcTicks)"
       if ($changed -or $tlKey -ne $lastTimeline) {
         $lastTimeline = $tlKey
         Emit @{
-          type = 'timeline'; status = $status
+          type = 'timeline'; status = $status; canSeek = $canSeek
           position = $tl.Position.TotalSeconds; start = $tl.StartTime.TotalSeconds; end = $tl.EndTime.TotalSeconds
           updated = $tl.LastUpdatedTime.ToUnixTimeMilliseconds(); now = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
         }

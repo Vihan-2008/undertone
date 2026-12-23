@@ -70,6 +70,20 @@ export class NowPlaying extends EventTarget {
     return !!(this.timeline && this.timeline.status === 'Playing');
   }
 
+  get canSeek() {
+    return !!(this.timeline && this.timeline.canSeek && this.timeline.duration > 0);
+  }
+
+  /** Jump to a place in the song. Shown at once; the player's own answer follows. */
+  seek(seconds) {
+    if (!this.canSeek) return;
+    const tl = this.timeline;
+    const at = Math.min(Math.max(0, seconds), Math.max(0, tl.duration - 1));
+    this.timeline = { ...tl, position: at, updatedAt: Date.now() };
+    window.undertone.media.command('seek', at);
+    this.emit('state');
+  }
+
   /** Current playback position in seconds, extrapolated between updates. */
   position() {
     const tl = this.timeline;

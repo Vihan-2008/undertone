@@ -117,11 +117,11 @@ Tab changes in settings are instant (no transition).
 
 ### 2.1 Styles
 
-Eleven styles, all free. Value and order used everywhere (grid, tray submenu, `V` key cycle):
+Fourteen styles, all free. Value and order used everywhere (grid, tray submenu, `V` key cycle):
 
 | # | value | Name | Drawing | Density 0 to 100 maps to | Feather into wallpaper |
 |---|---|---|---|---|---|
-| 1 | `bars` | Bars | Vertical bars from the baseline, vertical gradient low to high | 16 to 128 bars | Left and right 8 % |
+| 1 | `bars` | Bars | Vertical bars from the baseline, vertical gradient low to high, with a thin falling cap where each last reached | 16 to 128 bars | Left and right 8 % |
 | 2 | `mirror` | Mirror | Bars mirrored about the horizontal centre line, bass in the middle | 12 to 96 bars per side | Left and right 8 % |
 | 3 | `blocks` | Blocks | LED segments, 10 px rows, colour by row height | 12 to 64 columns | Left and right 8 % |
 | 4 | `ring` | Ring | Spokes around a circle, radius 26 % of the short side | 32 to 180 spokes | None needed |
@@ -131,7 +131,10 @@ Eleven styles, all free. Value and order used everywhere (grid, tray submenu, `V
 | 8 | `waterfall` | Waterfall | Scrolling spectrogram, newest row at the bottom | 24 to 128 columns | Left and right 8 %, rows fade to 30 % alpha at the top |
 | 9 | `particles` | Particles | Dots thrown upward by band energy | 60 to 600 particles | Natural |
 | 10 | `terrain` | Terrain | Stacked spectrum lines, oldest at the back | 6 to 24 lines | Left and right 8 %, back lines 35 % alpha |
-| 11 | `meters` | Meters | Left and right VU bars with peak ticks | Not used. The Density row is disabled and its value reads `n/a` | Left and right 8 % |
+| 11 | `groove` | Groove | A record at an angle: each ring is a moment of the song, cut at the label and carried out to the rim in about four seconds | 10 to 34 rings | None needed |
+| 12 | `silk` | Silk | Fine threads tied at both ends, each pulled by one part of the spectrum | 14 to 60 threads | Left and right 8 % |
+| 13 | `stars` | Stars | A drifting sky where each star answers to its own pitch; loud neighbours join with lines | 40 to 190 stars | Left and right 8 % |
+| 14 | `meters` | Meters | Left and right VU bars with peak ticks | Not used. The Density row is disabled and its value reads `n/a` | Left and right 8 % |
 
 "Feather" is an alpha mask on the canvas (`mask-image: linear-gradient(90deg, transparent,
 #000 8%, #000 92%, transparent)`), so there is never a visible box. `mockup.js` contains a rough
@@ -153,6 +156,10 @@ colour), **high** (peaks). Interpolate in sRGB between adjacent stops.
 | `moss` | Moss | `#1F4D2E` | `#6FBF4A` | `#E6F58A` |
 | `sodium` | Sodium | `#5C3B00` | `#F2A413` | `#FFF1B0` |
 | `prism` | Prism | `#2B6BFF` | `#E0457B` | `#FFC94A` |
+| `dusk` | Dusk | `#3A1C71` | `#D0508F` | `#FFB88A` |
+| `glacier` | Glacier | `#1B3A6B` | `#6AA6E8` | `#EAF6FF` |
+| `violet` | Violet | `#2A1466` | `#8A5CF0` | `#E3D0FF` |
+| `neon` | Neon | `#5B16D0` | `#0FB8C9` | `#C8FF5A` |
 | `custom` | Custom | built from `visualizer.customAccent` | | |
 | `cover` | From cover | built from the current cover | | |
 
@@ -408,7 +415,9 @@ The move between the two layouts takes 450 ms (`left` on the now column, lyrics 
 
 **Transport.** Three bare glyphs, no circles, no fills: hit area 5.2 vh square, glyph 2.4 vh
 (play / pause 3.2 vh), paper at 82 % alpha, 100 % on hover, 60 % pressed. Focus ring as elsewhere.
-The progress bar is display only (media sessions do not all allow seeking).
+The progress bar can be clicked, dragged, or moved with the arrow keys while focused (5 s; Page keys 30 s),
+and a lyric line can be clicked to jump to it. Only when the player allows seeking (`data-seek="on"`);
+otherwise the bar is display only. A 3 px tick marks the place on hover and focus.
 
 **Fade.** Progress, transport and the keys row are one group (`.player__chrome`). It is visible
 on entry, fades out over 450 ms after 2.5 s without mouse movement (cursor hides too), and fades
@@ -440,7 +449,7 @@ During an instrumental gap of more than 8 s the current line drops to 0.52 until
 | `Space` | Play or pause | Glyph swaps |
 | Left / Right | Previous / next track | |
 | `V` | Next visualizer style | Toast `Visualizer: Mirror` |
-| `C` | Next colours. Order: From cover, Ember, Paper, Tide, Moss, Sodium, Prism, Custom | Toast `Colours: From cover` |
+| `C` | Next colours. Order: From cover, Ember, Paper, Tide, Moss, Sodium, Prism, Dusk, Glacier, Violet, Neon, Custom | Toast `Colours: From cover` |
 | `L` | Lyrics on or off | Layout shifts; toast `Lyrics off` / `Lyrics on` |
 | `Esc` | Leave | 300 ms fade to the desktop |
 
@@ -724,7 +733,7 @@ Native Windows menu; nothing to style. Order, types and wording:
 | 7 | `Pause` / `Resume` | Normal | Stops drawing, keeps widgets on screen at their resting state |
 | | separator | | |
 | 8 | `Style` | Submenu, radio | The 11 styles in order |
-| 9 | `Colours` | Submenu, radio | Ember, Paper, Tide, Moss, Sodium, Prism, Custom, From cover |
+| 9 | `Colours` | Submenu, radio | Ember, Paper, Tide, Moss, Sodium, Prism, Dusk, Glacier, Violet, Neon, Custom, From cover |
 | | separator | | |
 | 10 | `Quit Undertone` | Normal | |
 
@@ -785,8 +794,9 @@ percentage of their range.
 
 | Key | Control | Values | Default | Value text |
 |---|---|---|---|---|
-| `visualizer.style` | Style grid | `bars` `mirror` `blocks` `ring` `wave` `aurora` `orb` `waterfall` `particles` `terrain` `meters` | `bars` | |
-| `visualizer.theme` | Swatches | `ember` `paper` `tide` `moss` `sodium` `prism` `custom` `cover` | `ember` | |
+| `visualizer.style` | Style grid | `bars` `mirror` `blocks` `ring` `wave` `aurora` `orb` `waterfall` `particles` `terrain` `groove` `silk` `stars` `meters` | `bars` | |
+| `visualizer.newEachSong` | Switch, also in the tray | on / off | off | A random other style when the title changes, for the widget and the full-screen player |
+| `visualizer.theme` | Swatches | `ember` `paper` `tide` `moss` `sodium` `prism` `dusk` `glacier` `violet` `neon` `custom` `cover` | `ember` | |
 | `visualizer.customAccent` | Colour well + hex | `#RRGGBB` | `#3B8FD9` | |
 | `visualizer.density` | Slider | 0 to 100, step 1 | 50 | `50` |
 | `audio.sensitivity` | Slider (Visualizer and Audio) | 0 to 200, step 5 | 100 | `100%` |
