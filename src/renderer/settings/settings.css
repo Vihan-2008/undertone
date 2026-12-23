@@ -132,7 +132,7 @@ html, body { height: 100%; overflow: hidden; }
 .seg__opt { position: relative; cursor: pointer; }
 .seg__opt + .seg__opt { border-left: 1px solid var(--rule); }
 .seg__opt input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-.seg__opt span { display: block; padding: 0 10px; line-height: 26px; color: var(--paper-2); white-space: nowrap; transition: color var(--t-quick) var(--ease), background var(--t-quick) var(--ease); }
+.seg__opt span { display: block; padding: 0 8px; line-height: 26px; color: var(--paper-2); white-space: nowrap; transition: color var(--t-quick) var(--ease), background var(--t-quick) var(--ease); }
 .seg__opt:hover span { color: var(--paper); }
 .seg__opt input:checked + span { color: var(--paper); background: var(--ink-2); box-shadow: inset 0 -2px 0 var(--vermilion); }
 .seg__opt input:focus-visible + span { outline: 2px solid var(--paper); outline-offset: 2px; }
