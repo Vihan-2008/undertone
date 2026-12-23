@@ -2,8 +2,7 @@
 // writes straight to the settings store; there is no Apply or Save.
 import { AudioTap, listInputs, createFrame } from '../shared/audio.js';
 import { Stage, Loop, synthFrame } from '../shared/stage.js';
-import { resolvePalette, customStops, THEMES } from '../shared/palette.js';
-import { STYLES } from '../shared/visualizers.js';
+import { resolvePalette, customStops } from '../shared/palette.js';
 import { NowPlaying } from '../shared/nowplaying.js';
 import { ClockFace } from '../shared/clockface.js';
 import { WEIGHT_NAMES, FONT_WEIGHTS, fontKey, timeParts, timeInWords, dateText } from '../shared/timefmt.js';

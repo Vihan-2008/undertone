@@ -198,7 +198,6 @@ class Arrange {
         display: d.bounds,
         workArea: d.workArea,
         primary: d.id === primary.id,
-        primaryWorkArea: primary.workArea,
         firstRun: this.firstRun,
         hint: this.h.hint(this.firstRun),
         dragging: !!this.drag,

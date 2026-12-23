@@ -93,7 +93,6 @@ body[data-track="nothing"] img.player__cover, body[data-cover="none"] img.player
 .lyrics { overflow: hidden; -webkit-mask-image: linear-gradient(180deg, transparent 0, transparent 9vh, #000 22vh, #000 66vh, transparent 75vh); mask-image: linear-gradient(180deg, transparent 0, transparent 9vh, #000 22vh, #000 66vh, transparent 75vh); }
 .lyrics__line[data-at="0"].is-gap { opacity: .52; }
 .lyrics__line { transition: opacity var(--t-slow) var(--ease), font-size var(--t-slow) var(--ease), line-height var(--t-slow) var(--ease), margin var(--t-slow) var(--ease); }
-body[data-lyrics="none"].is-lyrics-gone .lyrics { opacity: 0; transition: opacity var(--t-slow) var(--ease); }
 
 
 @media (prefers-reduced-motion: reduce) {

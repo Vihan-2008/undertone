@@ -10,7 +10,6 @@ export const THEMES = {
   sodium: { name: 'Sodium', stops: ['#5c3b00', '#f2a413', '#fff1b0'] },
   prism: { name: 'Prism', stops: ['#2b6bff', '#e0457b', '#ffc94a'] },
 };
-export const THEME_ORDER = ['ember', 'paper', 'tide', 'moss', 'sodium', 'prism', 'custom', 'cover'];
 export const THEME_NAMES = { ...Object.fromEntries(Object.entries(THEMES).map(([k, t]) => [k, t.name])), custom: 'Custom', cover: 'From cover' };
 
 // ---- conversions ----
@@ -154,7 +153,3 @@ export function resolvePalette(vis, cover, fallback) {
   if (theme === 'custom') return customStops(vis.customAccent || vis.accent || '#3b8fd9');
   return (THEMES[theme] || THEMES.ember).stops;
 }
-
-// Old names, still used by the first widget build.
-export const accentPalette = customStops;
-export const coverPalette = coverStops;
