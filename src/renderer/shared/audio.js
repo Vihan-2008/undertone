@@ -1,9 +1,11 @@
 // Audio capture and analysis shared by every window that draws.
 //
 // 'system' uses Chromium's WASAPI loopback of the default output device (the
-// main process answers getDisplayMedia with { audio: 'loopback' }). Any other
-// source value is an input deviceId the user picked themselves. Nothing here
-// ever falls back to a microphone on its own.
+// main process answers getDisplayMedia with { audio: 'loopback' }). The loopback
+// stays bound to the output that was the default when it opened, so it reopens
+// when Windows switches the default (followOutput). Any other source value is an
+// input deviceId the user picked themselves. Nothing here ever falls back to a
+// microphone on its own.
 
 export const BANDS = 128;
 const F_MIN = 32;
@@ -54,6 +56,11 @@ export class AudioTap {
     this.quietFor = 0;
     this.restartTimer = null;
     this.gen = 0;
+    this.outputId = null; // the Windows default output, from the main process
+    this.outputLoud = false; // that output is playing sound
+    this.deafFor = 0;
+    this.lastStart = 0;
+    this.reopenWait = 10000;
     this.buildBandMap(48000);
   }
 
@@ -99,8 +106,23 @@ export class AudioTap {
     }
   }
 
+  /**
+   * Follow the Windows default output ({ id, loud } from app info). When the default changes,
+   * System audio reopens so it hears the new one.
+   */
+  followOutput(output) {
+    if (!output || !output.id) return;
+    this.outputLoud = !!output.loud;
+    if (output.id === this.outputId) return;
+    const had = this.outputId;
+    this.outputId = output.id;
+    if (had && this.source === 'system' && this.status !== 'idle') this.start();
+  }
+
   async start() {
     const gen = ++this.gen;
+    this.lastStart = performance.now();
+    this.deafFor = 0;
     clearTimeout(this.restartTimer);
     this.teardown();
     this.setStatus('starting');
@@ -122,6 +144,12 @@ export class AudioTap {
       this.stream = stream;
       const ctx = new AudioContext({ latencyHint: 'interactive' });
       this.ctx = ctx;
+      // The context also runs on the default output. If that device goes away (a monitor's
+      // speakers when it sleeps) the context errors and stops; open everything again. One that
+      // fails straight after opening waits longer, so a PC with no output can't loop quickly.
+      ctx.addEventListener('error', () => {
+        if (ctx === this.ctx) this.scheduleRestart(performance.now() - this.lastStart < 5000 ? 5000 : 1200);
+      });
       this.buildBandMap(ctx.sampleRate);
       const src = ctx.createMediaStreamSource(stream);
       const an = ctx.createAnalyser();
@@ -208,6 +236,19 @@ export class AudioTap {
 
     this.quietFor = rms < 0.0004 ? this.quietFor + dt : 0;
     f.silent = this.quietFor > 1.5;
+
+    // The default output is playing but the loopback hears nothing, so it is still bound to an
+    // output that went away. Reopen it, backing off from 10 s to 2 min while that keeps happening.
+    if (this.source === 'system' && this.outputLoud && rms < 0.0004) {
+      this.deafFor += dt;
+      if (this.deafFor > 4 && performance.now() - this.lastStart > this.reopenWait) {
+        this.reopenWait = Math.min(120000, this.reopenWait * 2);
+        this.start();
+      }
+    } else {
+      this.deafFor = 0;
+      if (rms >= 0.0004) this.reopenWait = 10000;
+    }
 
     // Bands: loudest bin in each log-spaced range, tilt-corrected.
     let frameMax = -200;

@@ -37,6 +37,7 @@ contextBridge.exposeInMainWorld('undertone', {
     setPaused: act('set-paused'),
     quit: act('quit'),
     retrySource: act('retry-source'),
+    openSoundSettings: act('open-sound-settings'),
     captureHotkeys: act('capture-hotkeys'),
     audioFailed: act('audio-failed'),
     setLaunchAtLogin: (v) => ipcRenderer.invoke('app:set-login', v),
