@@ -328,6 +328,9 @@ started = true;
 applySettings(settings);
 renderTrack();
 renderCover();
+// System audio follows the Windows default output.
+api.app.onInfo((i) => audio.followOutput(i.output));
+api.app.info().then((i) => audio.followOutput(i.output));
 await audio.start();
 loop.start();
 wake();

@@ -298,8 +298,16 @@ the product).
   the work-area edges, a 48 px margin inside each work-area edge, the work area's horizontal and
   vertical centre, and the other widget's edges and centres. `Alt` held disables snapping.
 - Widgets cannot leave the union of the displays; at least 48 px of a widget stays on a display.
-  Snap targets come from the display under the widget's centre. A widget on a display that is
-  later unplugged moves to the primary display's default position.
+  Snap targets come from the display under the widget's centre. While a widget's display is
+  missing (unplugged, or a monitor that drops out while asleep), the widget shows at the primary
+  display's default position but keeps its saved place, and goes back when the display returns.
+  A display is recognised by its id alone, never by its bounds or size: when the primary monitor
+  drops out another takes its place at 0,0, often at the same size, and a widget matched to it
+  would be saved on the wrong monitor. A monitor that comes back with a new id keeps its widgets
+  at the default until they are arranged again.
+- The clock is anchored the way its text aligns (5.1): left edge, centre or right edge by the
+  display third its centre is in, top or bottom by half. It grows from that point, so a clock
+  set in the middle stays centred when its text gets wider or narrower.
 - Keyboard: `Tab` / `Shift+Tab` switch widget. Arrows nudge 1 px, `Shift`+arrows 10 px.
   `Ctrl`+arrows resize 1 px from the bottom-right, `Ctrl+Shift`+arrows 10 px (clock: 2 px of size).
   `C` centre, `R` reset, `Enter` or `Esc` done.
@@ -606,7 +614,8 @@ and under it the statement, always visible:
 Right column:
 
 - **Source**: a radio list, not a dropdown, so device names are readable and a failed one can carry
-  its own message. First `System audio` with the sub-line `Everything this PC plays`. Then the
+  its own message. First `System audio` with the sub-line `What plays through {default output}`
+  (`What plays through the default output` until the name is known). Then the
   small heading `Input devices` and one radio per device, name on one line with ellipsis and the
   full name in `title`. No devices: `No input devices found.` The list updates live as devices
   come and go.
@@ -619,6 +628,20 @@ input by itself: if the chosen input fails it falls back to System audio.
 Source failed (`data-state="failed"` on the `.source`): under the device name, mark +
 `Couldn't open this device. Using System audio.` + quiet button `Try again`. The radio moves to
 System audio. The status bar repeats it (7.6).
+
+Sound on another output (`data-state="elsewhere"` on the System audio row): System audio is what
+plays through the default output, so an app sending sound to another output (a monitor's speakers,
+say) can't be seen. When the default output is quiet and another output is playing, the row
+shows mark + `Sound is playing through {device}, not the default output. Make it the default to
+see it here.` (several: `Sound is playing through other outputs, not the default one. Make one the
+default to see it here.`) + quiet button `Sound settings`, which opens Windows sound settings.
+It clears by itself when that stops. The source stays System audio, and Settings doesn't open by
+itself for it.
+
+In a problem line the message takes the rest of the line beside the mark and wraps there; the
+quiet button goes under it, its label lined up with the message text.
+
+When the default output changes, System audio follows it at once.
 
 **System.** Picker: **Hotkeys** with the aside `Select one to change it`. Four rows:
 
@@ -658,9 +681,10 @@ One line, 36 px, hairline above. Left: a state glyph and one sentence. Right: tw
 | `silent` | A 14 x 2 px flat line (`--paper-3`) | `Silent. Nothing is coming through System audio.` (source name substituted) | |
 | `source-failed` | `.mark` | **Couldn't open {device}.** Using System audio. | Quiet button `Choose source` opens the Audio tab |
 | `covered` | Flat line | `Paused while a full-size window covers the desktop.` | |
+| `elsewhere` | `.mark` | **Sound is playing through {device}**, not the default output. (several: **Sound is playing through other outputs.**) | Quiet button `Sound settings` |
 | `hidden` | Flat line | `Widgets are hidden.` | Quiet button `Show` |
 
-Priority when several apply: source-failed, hidden, covered, silent, idle, playing.
+Priority when several apply: source-failed, hidden, covered, elsewhere, silent, idle, playing.
 The bar is `role="status"`; changes are announced politely.
 
 ---
@@ -732,6 +756,7 @@ by 34 % of that width high.
 | State | Wallpaper | Settings | Full screen | Tray |
 |---|---|---|---|---|
 | No audio detected | Resting baseline | Status `silent`; meter empty at -60 | Visualizer at 25 % | Normal icon |
+| Sound on another output | Resting baseline | Status `elsewhere`; notice on the System audio row | Visualizer at 25 % | Normal icon |
 | Nothing playing (no media session) | Visualizer only, no line | Status `idle` (or `silent`); Lyrics picker `idle` | `Nothing playing` layout | Menu item 1 `Nothing playing` |
 | Lyrics loading | | Lyrics picker `loading` | `Looking up lyrics…` | |
 | Lyrics not found | | Lyrics picker `none` | Notice 4 s, then centred | |
@@ -743,7 +768,7 @@ by 34 % of that width high.
 | First run | Arrange mode | Closed | | Normal icon |
 
 Recovery is always one click from where the problem is shown: `Try again`, `Choose source`,
-`Show`, or selecting the struck-through hotkey.
+`Sound settings`, `Show`, or selecting the struck-through hotkey.
 
 ---
 
@@ -800,8 +825,8 @@ percentage of their range.
 | `preview.over` | Segmented (small) | `wallpaper` `dark` `light` | `wallpaper` | |
 | `fullscreen.style` | `V` key only | a style value | `mirror` | |
 | `fullscreen.theme` | `C` key only | a theme value | `cover` | |
-| `widgets.visualizer.bounds` | Arrange mode | `{display, x, y, w, h}` | section 8.3 | |
-| `widgets.clock.position` | Arrange mode | `{display, x, y}` (anchor = nearest corner) | section 8.3 | |
+| `widgets.visualizer.bounds` | Arrange mode | `{display, db, x, y, w, h}` (`db` = that display's bounds when saved) | section 8.3 | |
+| `widgets.clock.position` | Arrange mode | `{display, db, anchor, x, y}` (anchor: `n`/`s` + `w`/`c`/`e`, by thirds) | section 8.3 | |
 
 The mockup's `lyrics.enabled` and `clock.hour24` are shown switched on so the populated states
 are visible; the defaults above are what ships.

@@ -164,6 +164,10 @@ api.widget.onTone((t) => {
   npEl.dataset.tone = t;
 });
 
+// System audio follows the Windows default output.
+api.app.onInfo((i) => audio.followOutput(i.output));
+api.app.info().then((i) => audio.followOutput(i.output));
+
 audio.onStatus((st, err) => {
   if (st === 'failed' && audio.source !== 'system') {
     api.app.audioFailed({ source: audio.source, label: settings.audio.sourceLabel, error: err });

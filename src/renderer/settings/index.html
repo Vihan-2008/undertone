@@ -346,7 +346,8 @@
           <label class="source" data-source="system">
             <input type="radio" name="audio.source" value="system" checked>
             <span class="source__name">System audio</span>
-            <span class="source__sub">Everything this PC plays</span>
+            <span class="source__sub" id="system-output">What plays through the default output</span>
+            <span class="source__problem problem"><span class="mark" aria-hidden="true">!</span><span id="system-elsewhere"></span><button class="btn btn--quiet" type="button" data-action="sound-settings">Sound settings</button></span>
           </label>
           <div class="sources__head">Input devices</div>
           <div class="sources__list"></div>
@@ -462,6 +463,11 @@
   <div class="status status--silent">
     <span class="status__idle" aria-hidden="true"></span>
     <span class="status__text" id="status-silent">Silent. Nothing is coming through System audio.</span>
+  </div>
+  <div class="status status--elsewhere">
+    <span class="mark" aria-hidden="true">!</span>
+    <span class="status__text" id="status-elsewhere"></span>
+    <button class="btn btn--quiet" type="button" data-action="sound-settings">Sound settings</button>
   </div>
   <div class="status status--source-failed">
     <span class="mark" aria-hidden="true">!</span>
