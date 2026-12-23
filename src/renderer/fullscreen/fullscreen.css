@@ -67,7 +67,8 @@ body[data-track="nothing"] .player__title, body[data-track="nothing"] .player__a
 body[data-track="nothing"] .player__artist { white-space: normal; }
 
 /* ---- nothing playing ------------------------------------------------------------ */
-.player__cover--empty { display: none; border: 1px solid rgba(239,235,226,.28); box-shadow: none; }
+/* A bare record in the colour now showing stands in for a missing cover. */
+.player__cover--empty { display: none; background: radial-gradient(circle, var(--ink) 1.2vh, var(--wash, var(--vermilion)) 1.3vh 6.6vh, transparent 6.7vh), repeating-radial-gradient(circle, #1b1a18 0 .28vh, #11110f .3vh .56vh); clip-path: circle(50%); box-shadow: none; }
 body[data-track="nothing"] .player__cover { display: none; }
 body[data-track="nothing"] .player__cover--empty { display: block; }
 body[data-track="nothing"] .progress { visibility: hidden; }
@@ -93,7 +94,6 @@ body[data-track="nothing"] img.player__cover, body[data-cover="none"] img.player
 .lyrics { overflow: hidden; -webkit-mask-image: linear-gradient(180deg, transparent 0, transparent 9vh, #000 22vh, #000 66vh, transparent 75vh); mask-image: linear-gradient(180deg, transparent 0, transparent 9vh, #000 22vh, #000 66vh, transparent 75vh); }
 .lyrics__line[data-at="0"].is-gap { opacity: .52; }
 .lyrics__line { transition: opacity var(--t-slow) var(--ease), font-size var(--t-slow) var(--ease), line-height var(--t-slow) var(--ease), margin var(--t-slow) var(--ease); }
-body[data-lyrics="none"].is-lyrics-gone .lyrics { opacity: 0; transition: opacity var(--t-slow) var(--ease); }
 
 
 @media (prefers-reduced-motion: reduce) {

@@ -45,7 +45,7 @@ of each HTML file lists its attributes and example URLs.
 | `--rule-strong` | `#4A4843` | Control borders on hover, slider track, button border | |
 | `--paper` | `#EFEBE2` | Primary text, slider fill, focus ring | 16 : 1 |
 | `--paper-2` | `#AAA59B` | Secondary text, values, notes | 7.9 : 1 |
-| `--paper-3` | `#77736B` | Tertiary: scale numbers, inactive lyric lines, off-state knob. Never body copy | 4.1 : 1 |
+| `--paper-3` | `#8D887F` | Tertiary: scale numbers, inactive lyric lines, off-state knob. Never body copy | 5.5 : 1 |
 | `--vermilion` | `#EB4A22` | The one accent | 5.1 : 1 |
 | `--vermilion-ink` | `#1A0803` | Text on a vermilion fill (not currently used) | |
 
@@ -81,10 +81,10 @@ Settings window scale (px / line-height / weight):
 |---|---|---|---|
 | App name | 15 / 1 | instrument, `font-stretch: 87.5%`, tracking 0.01em | 600 |
 | Group and picker titles | 15 / 20 | instrument, `font-stretch: 87.5%`, tracking 0.01em | 600 |
-| Row labels, controls, tabs, status | 13 / 1.4 | ui | 400 |
-| Values (`output`) | 13 | instrument, tabular | 400 |
-| Notes, source sub-lines, key caps | 12 / 17 | ui (key caps: instrument) | 400 |
-| Meter scale | 11 | instrument | 400 |
+| Row labels, controls, tabs, status | 14 / 1.4 | ui | 400 |
+| Values (`output`) | 14 | instrument, tabular | 400 |
+| Notes, source sub-lines, key caps | 13 / 17 | ui (key caps: instrument) | 400 |
+| Meter scale | 12 | instrument | 400 |
 
 Sentence case everywhere. No all-caps labels, no letter-spaced eyebrows.
 
@@ -451,8 +451,8 @@ If lyrics are disabled in settings, `L` shows the toast `Lyrics are off in setti
 | Lyrics not found | `No synced lyrics for this track.` for 4 s, then the column fades and the cover moves to the centre |
 | Lyrics off | Centred layout |
 | Paused | Play glyph; room light stops drifting; visualizer at 25 % |
-| Nothing playing | Room light off (plain ink). Empty cover: a 1 px `rgba(239,235,226,.28)` square. Title `Nothing playing`. Line below: `Start a track in any player and it shows up here.` Progress hidden, transport at 30 % and inert. Centred layout |
-| Track has no cover | Empty cover square as above; room light uses the last palette's mid colour as a flat wash at 30 % |
+| Nothing playing | Room light off (plain ink). Empty cover: a bare record, its label in the palette's mid colour. Title `Nothing playing`. Line below: `Start a track in any player and it shows up here.` Progress hidden, transport at 30 % and inert. Centred layout |
+| Track has no cover | A bare record whose label is the palette's mid colour; room light uses the last palette's mid colour as a flat wash at 30 % |
 | Silent but a track is known | As Paused |
 
 ---
@@ -731,7 +731,7 @@ by 34 % of that width high.
 
 | State | Wallpaper | Settings | Full screen | Tray |
 |---|---|---|---|---|
-| No audio detected | Resting baseline | Status `silent`; meter empty at -60 | Visualizer at 25 % | Normal icon |
+| No audio detected | Resting baseline on the wallpaper; the settings preview plays a sample on the Visualizer tab, and the status says so | Status `silent`; meter empty at -60 | Visualizer at 25 % | Normal icon |
 | Nothing playing (no media session) | Visualizer only, no line | Status `idle` (or `silent`); Lyrics picker `idle` | `Nothing playing` layout | Menu item 1 `Nothing playing` |
 | Lyrics loading | | Lyrics picker `loading` | `Looking up lyrics…` | |
 | Lyrics not found | | Lyrics picker `none` | Notice 4 s, then centred | |
