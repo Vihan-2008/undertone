@@ -1,12 +1,13 @@
 {
   "name": "undertone",
   "productName": "Undertone",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A music visualizer that lives on your Windows wallpaper.",
   "main": "src/main/main.js",
   "private": true,
   "scripts": {
     "start": "electron .",
+    "test": "node --test test/undertone.test.mjs",
     "icon": "node scripts/make-icon.js",
     "dist": "node scripts/make-icon.js && electron-builder --win nsis",
     "dist:dir": "node scripts/make-icon.js && electron-builder --win dir"

@@ -76,6 +76,9 @@
         <label class="style-tile"><input type="radio" name="visualizer.style" value="waterfall"><span class="style-tile__thumb"><span class="style-tile__stage" data-viz="waterfall"></span></span><span class="style-tile__name">Waterfall</span></label>
         <label class="style-tile"><input type="radio" name="visualizer.style" value="particles"><span class="style-tile__thumb"><span class="style-tile__stage" data-viz="particles"></span></span><span class="style-tile__name">Particles</span></label>
         <label class="style-tile"><input type="radio" name="visualizer.style" value="terrain"><span class="style-tile__thumb"><span class="style-tile__stage" data-viz="terrain"></span></span><span class="style-tile__name">Terrain</span></label>
+        <label class="style-tile"><input type="radio" name="visualizer.style" value="groove"><span class="style-tile__thumb"><span class="style-tile__stage" data-viz="groove"></span></span><span class="style-tile__name">Groove</span></label>
+        <label class="style-tile"><input type="radio" name="visualizer.style" value="silk"><span class="style-tile__thumb"><span class="style-tile__stage" data-viz="silk"></span></span><span class="style-tile__name">Silk</span></label>
+        <label class="style-tile"><input type="radio" name="visualizer.style" value="stars"><span class="style-tile__thumb"><span class="style-tile__stage" data-viz="stars"></span></span><span class="style-tile__name">Stars</span></label>
         <label class="style-tile"><input type="radio" name="visualizer.style" value="meters"><span class="style-tile__thumb"><span class="style-tile__stage" data-viz="meters"></span></span><span class="style-tile__name">Meters</span></label>
       </div>
     </div>
@@ -90,6 +93,10 @@
           <label class="swatch"><input type="radio" name="visualizer.theme" value="moss"><span class="swatch__chip" style="--a:#1f4d2e;--b:#6fbf4a;--c:#e6f58a"></span><span class="swatch__name">Moss</span></label>
           <label class="swatch"><input type="radio" name="visualizer.theme" value="sodium"><span class="swatch__chip" style="--a:#5c3b00;--b:#f2a413;--c:#fff1b0"></span><span class="swatch__name">Sodium</span></label>
           <label class="swatch"><input type="radio" name="visualizer.theme" value="prism"><span class="swatch__chip" style="--a:#2b6bff;--b:#e0457b;--c:#ffc94a"></span><span class="swatch__name">Prism</span></label>
+          <label class="swatch"><input type="radio" name="visualizer.theme" value="dusk"><span class="swatch__chip" style="--a:#3a1c71;--b:#d0508f;--c:#ffb88a"></span><span class="swatch__name">Dusk</span></label>
+          <label class="swatch"><input type="radio" name="visualizer.theme" value="glacier"><span class="swatch__chip" style="--a:#1b3a6b;--b:#6aa6e8;--c:#eaf6ff"></span><span class="swatch__name">Glacier</span></label>
+          <label class="swatch"><input type="radio" name="visualizer.theme" value="violet"><span class="swatch__chip" style="--a:#2a1466;--b:#8a5cf0;--c:#e3d0ff"></span><span class="swatch__name">Violet</span></label>
+          <label class="swatch"><input type="radio" name="visualizer.theme" value="neon"><span class="swatch__chip" style="--a:#5b16d0;--b:#0fb8c9;--c:#c8ff5a"></span><span class="swatch__name">Neon</span></label>
           <label class="swatch"><input type="radio" name="visualizer.theme" value="custom"><span class="swatch__chip" style="--a:#12456b;--b:#3b8fd9;--c:#c4e4ff"></span><span class="swatch__name">Custom</span></label>
           <label class="swatch"><input type="radio" name="visualizer.theme" value="cover"><span class="swatch__chip" style="--a:#0f2f3a;--b:#2d7d86;--c:#f3d9a4"></span><span class="swatch__name">From cover</span></label>
         </div>
@@ -152,6 +159,11 @@
           <label class="row__label" for="visualizer-album-glow">Album glow</label>
           <div class="row__control"><input class="switch" type="checkbox" role="switch" id="visualizer-album-glow" data-setting="visualizer.albumGlow"></div>
           <output class="row__value" for="visualizer-album-glow">Off</output>
+        </div>
+        <div class="row">
+          <label class="row__label" for="visualizer-new-each-song">New style each song</label>
+          <div class="row__control"><input class="switch" type="checkbox" role="switch" id="visualizer-new-each-song" data-setting="visualizer.newEachSong"></div>
+          <output class="row__value" for="visualizer-new-each-song">Off</output>
         </div>
       </section>
     </div>
@@ -346,7 +358,8 @@
           <label class="source" data-source="system">
             <input type="radio" name="audio.source" value="system" checked>
             <span class="source__name">System audio</span>
-            <span class="source__sub">Everything this PC plays</span>
+            <span class="source__sub" id="system-output">What plays through the default output</span>
+            <span class="source__problem problem"><span class="mark" aria-hidden="true">!</span><span id="system-elsewhere"></span><button class="btn btn--quiet" type="button" data-action="sound-settings">Sound settings</button></span>
           </label>
           <div class="sources__head">Input devices</div>
           <div class="sources__list"></div>
@@ -462,6 +475,11 @@
   <div class="status status--silent">
     <span class="status__idle" aria-hidden="true"></span>
     <span class="status__text" id="status-silent">Silent. Nothing is coming through System audio.</span>
+  </div>
+  <div class="status status--elsewhere">
+    <span class="mark" aria-hidden="true">!</span>
+    <span class="status__text" id="status-elsewhere"></span>
+    <button class="btn btn--quiet" type="button" data-action="sound-settings">Sound settings</button>
   </div>
   <div class="status status--source-failed">
     <span class="mark" aria-hidden="true">!</span>

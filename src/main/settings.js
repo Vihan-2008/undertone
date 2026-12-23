@@ -21,6 +21,7 @@ const DEFAULTS = {
     backdrop: 0,
     opacity: 100,
     albumGlow: false,
+    newEachSong: false,
   },
   nowPlaying: { layout: 'compact' },
   clock: {

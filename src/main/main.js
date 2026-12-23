@@ -26,8 +26,8 @@ if (!app.requestSingleInstanceLock()) {
 const RENDERER = path.join(__dirname, '..', 'renderer');
 const PRELOAD = path.join(__dirname, '..', 'preload', 'preload.js');
 const WIDGETS = ['visualizer', 'clock'];
-const STYLES = [['bars', 'Bars'], ['mirror', 'Mirror'], ['blocks', 'Blocks'], ['ring', 'Ring'], ['wave', 'Wave'], ['aurora', 'Aurora'], ['orb', 'Orb'], ['waterfall', 'Waterfall'], ['particles', 'Particles'], ['terrain', 'Terrain'], ['meters', 'Meters']];
-const THEMES = [['ember', 'Ember'], ['paper', 'Paper'], ['tide', 'Tide'], ['moss', 'Moss'], ['sodium', 'Sodium'], ['prism', 'Prism'], ['custom', 'Custom'], ['cover', 'From cover']];
+const STYLES = [['bars', 'Bars'], ['mirror', 'Mirror'], ['blocks', 'Blocks'], ['ring', 'Ring'], ['wave', 'Wave'], ['aurora', 'Aurora'], ['orb', 'Orb'], ['waterfall', 'Waterfall'], ['particles', 'Particles'], ['terrain', 'Terrain'], ['groove', 'Groove'], ['silk', 'Silk'], ['stars', 'Stars'], ['meters', 'Meters']];
+const THEMES = [['ember', 'Ember'], ['paper', 'Paper'], ['tide', 'Tide'], ['moss', 'Moss'], ['sodium', 'Sodium'], ['prism', 'Prism'], ['dusk', 'Dusk'], ['glacier', 'Glacier'], ['violet', 'Violet'], ['neon', 'Neon'], ['custom', 'Custom'], ['cover', 'From cover']];
 const CLOCK_PAD = 44; // room for the clock's text shadow around its content
 const CLOCK_OUTLINE = { x: 16, y: 12 }; // arrange outline padding around the clock
 const VIS_PAD = { x: 56, y: 28 }; // room for the now-playing ink wash, which must fade out inside the window
@@ -37,8 +37,11 @@ let settingsWin = null;
 let fullscreenWin = null;
 const widgets = {}; // name -> { win, attached, covered, ready }
 const run = { hidden: false, paused: false };
-const geo = { vis: null, clock: null }; // live widget geometry, screen DIP
+// Live widget geometry, screen DIP. visAway / clockAway: the widget's own display is missing,
+// so it is showing at the primary display's default and its saved place must not be overwritten.
+const geo = { vis: null, clock: null, visAway: false, clockAway: false };
 let clockBox = { w: 0, h: 0 };
+let clockSettled = false;
 let tone = 'paper';
 let audioProblem = null; // { source, label }
 let internalSourceChange = false;
@@ -60,7 +63,6 @@ const debounce = (fn, ms) => {
 
 // ---------------------------------------------------------------- geometry
 
-const displayById = (id) => screen.getAllDisplays().find((d) => d.id === id);
 const displayAtRect = (r) => screen.getDisplayNearestPoint({ x: Math.round(r.x + r.w / 2), y: Math.round(r.y + r.h / 2) });
 
 function defaultVis() {
@@ -78,23 +80,57 @@ function defaultClock() {
   return { anchor: 'ne', x: wa.x + wa.width - 64, y: wa.y + 64 };
 }
 
+
+/**
+ * The display a saved place belongs to, by id alone. Not by bounds or size: when the primary
+ * monitor drops out, another one takes its place at 0,0, often at the same size, and a widget
+ * matched to it would be saved there and stay on the wrong monitor once the first one returns.
+ * If a monitor ever comes back with a new id, its widgets wait at the default until rearranged.
+ */
+function homeDisplay(saved) {
+  return screen.getAllDisplays().find((d) => d.id === saved.display) || null;
+}
+
+/** A saved point, moved with its display if the displays were rearranged since. */
+function homePoint(saved, d) {
+  if (!saved.db) return { x: saved.x, y: saved.y };
+  return { x: saved.x - saved.db.x + d.bounds.x, y: saved.y - saved.db.y + d.bounds.y };
+}
+
+/** Read the saved places. A widget whose display is missing shows at the default until it returns. */
 function loadGeo() {
   const w = settings.get().widgets;
   const b = w.visualizer.bounds;
-  geo.vis = b && displayById(b.display) ? { x: b.x, y: b.y, w: b.w, h: b.h } : defaultVis();
-  const p = w.clock.position;
-  geo.clock = p && displayById(p.display) ? { anchor: p.anchor || 'ne', x: p.x, y: p.y } : defaultClock();
+  const vd = b && homeDisplay(b);
+  geo.visAway = !!b && !vd;
+  if (vd) {
+    const p = homePoint(b, vd);
+    const B = vd.bounds;
+    // At least 48 px stays on the display (8.3), even if its resolution changed.
+    geo.vis = { x: clamp(p.x, B.x - b.w + 48, B.x + B.width - 48), y: clamp(p.y, B.y - b.h + 48, B.y + B.height - 48), w: b.w, h: b.h };
+  } else {
+    geo.vis = defaultVis();
+  }
+  const c = w.clock.position;
+  const cd = c && homeDisplay(c);
+  geo.clockAway = !!c && !cd;
+  geo.clock = cd ? { anchor: c.anchor || 'ne', ...homePoint(c, cd) } : defaultClock();
+  if (clockBox.w) settleClock();
 }
 
+/** Save where the widgets are. A widget standing in at the default keeps its saved place. */
 function persistGeo() {
-  const v = geo.vis;
-  const c = clockContent();
-  settings.set({
-    widgets: {
-      visualizer: { bounds: { display: displayAtRect(v).id, x: v.x, y: v.y, w: v.w, h: v.h } },
-      clock: { position: { display: displayAtRect(c).id, anchor: geo.clock.anchor, x: geo.clock.x, y: geo.clock.y } },
-    },
-  });
+  const out = {};
+  if (!geo.visAway) {
+    const v = geo.vis;
+    const d = displayAtRect(v);
+    out.visualizer = { bounds: { display: d.id, db: { ...d.bounds }, x: v.x, y: v.y, w: v.w, h: v.h } };
+  }
+  if (!geo.clockAway) {
+    const d = displayAtRect(clockContent());
+    out.clock = { position: { display: d.id, db: { ...d.bounds }, anchor: geo.clock.anchor, x: geo.clock.x, y: geo.clock.y } };
+  }
+  if (Object.keys(out).length) settings.set({ widgets: out });
 }
 
 function clockBoxSize() {
@@ -106,19 +142,27 @@ function clockBoxSize() {
 function clockContent(pos = geo.clock) {
   const { w, h } = clockBoxSize();
   return {
-    x: Math.round(pos.anchor[1] === 'e' ? pos.x - w : pos.x),
+    x: Math.round(pos.anchor[1] === 'e' ? pos.x - w : pos.anchor[1] === 'c' ? pos.x - w / 2 : pos.x),
     y: Math.round(pos.anchor[0] === 's' ? pos.y - h : pos.y),
     w,
     h,
   };
 }
 
-/** Anchor the clock at the corner of its content nearest the display's corner. */
+/**
+ * Anchor the clock the way its text aligns (5.1): its left edge in the display's left third,
+ * its centre in the middle third, its right edge in the right third; top or bottom by half.
+ * The clock then grows from that point when its text gets wider, so a centred clock stays centred.
+ */
 function settleClock() {
   const c = clockContent();
-  const wa = displayAtRect(c).workArea;
-  const anchor = (c.y + c.h / 2 > wa.y + wa.height / 2 ? 's' : 'n') + (c.x + c.w / 2 > wa.x + wa.width / 2 ? 'e' : 'w');
-  geo.clock = { anchor, x: anchor[1] === 'e' ? c.x + c.w : c.x, y: anchor[0] === 's' ? c.y + c.h : c.y };
+  const d = displayAtRect(c);
+  const B = d.bounds;
+  const wa = d.workArea;
+  const t = (c.x + c.w / 2 - B.x) / B.width;
+  const h = t > 2 / 3 ? 'e' : t < 1 / 3 ? 'w' : 'c';
+  const v = c.y + c.h / 2 > wa.y + wa.height / 2 ? 's' : 'n';
+  geo.clock = { anchor: v + h, x: h === 'e' ? c.x + c.w : h === 'c' ? c.x + c.w / 2 : c.x, y: v === 's' ? c.y + c.h : c.y };
 }
 
 function windowRect(name) {
@@ -460,6 +504,26 @@ function nextStyle() {
   settings.set({ visualizer: { style: ids[(i + 1) % ids.length] } });
 }
 
+/** "New style each song": a different style, picked at random, once the new title has settled. */
+let songTitle = null;
+let songTimer = null;
+function styleForSong(t) {
+  clearTimeout(songTimer);
+  if (!t || !t.title) return;
+  songTimer = setTimeout(() => {
+    const first = songTitle === null;
+    if (t.title === songTitle) return;
+    songTitle = t.title;
+    const { visualizer: v, fullscreen: fs } = settings.get();
+    if (first || !v.newEachSong) return;
+    const pick = (now) => {
+      const ids = STYLES.map((s) => s[0]).filter((id) => id !== now);
+      return ids[Math.floor(Math.random() * ids.length)];
+    };
+    settings.set({ visualizer: { style: pick(v.style) }, fullscreen: { style: pick(fs.style) } });
+  }, 900);
+}
+
 // ---------------------------------------------------------------- covered, watchdog
 
 function coverLoop() {
@@ -501,17 +565,18 @@ function watchdog() {
   }
 }
 
+/**
+ * After a display change: each widget goes back to its saved place on its own display. While
+ * that display is missing (unplugged, or a monitor that drops out while asleep) the widget shows
+ * at the primary display's default, and returns when the display does.
+ */
 function validateGeo() {
-  // A widget on a display that went away moves to the primary display's default.
-  if (!screen.getAllDisplays().some((d) => rectsOverlap(d.bounds, geo.vis))) geo.vis = defaultVis();
-  if (!screen.getAllDisplays().some((d) => rectsOverlap(d.bounds, clockContent()))) geo.clock = defaultClock();
+  if (arrange.active) return;
+  loadGeo();
   for (const name of Object.keys(widgets)) placeWidget(name);
   updateToneSoon();
 }
-
-function rectsOverlap(a, r) {
-  return r.x < a.x + a.width && r.x + r.w > a.x && r.y < a.y + a.height && r.y + r.h > a.y;
-}
+const validateGeoSoon = debounce(validateGeo, 800);
 
 // ---------------------------------------------------------------- tray
 
@@ -551,7 +616,7 @@ function updateTray() {
   let now = t && t.title ? (t.artist ? `${t.title} by ${t.artist}` : t.title) : 'Nothing playing';
   if (now.length > 48) now = now.slice(0, 47) + '…';
   // Rebuilding the menu while it is open closes it, so only rebuild when it would change.
-  const sig = JSON.stringify([now, run.paused, run.hidden, s.visualizer.enabled, s.clock.enabled, s.visualizer.style, s.visualizer.theme, s.hotkeys]);
+  const sig = JSON.stringify([now, run.paused, run.hidden, s.visualizer.enabled, s.clock.enabled, s.visualizer.style, s.visualizer.newEachSong, s.visualizer.theme, s.hotkeys]);
   if (sig === lastTrayMenu) return;
   lastTrayMenu = sig;
   const menu = Menu.buildFromTemplate([
@@ -566,6 +631,7 @@ function updateTray() {
     { label: run.paused ? 'Resume' : 'Pause', click: () => setPaused(!run.paused) },
     { type: 'separator' },
     { label: 'Style', submenu: STYLES.map(([id, name]) => ({ label: name, type: 'radio', checked: s.visualizer.style === id, click: () => settings.set({ visualizer: { style: id } }) })) },
+    { label: 'New style each song', type: 'checkbox', checked: s.visualizer.newEachSong, click: (i) => settings.set({ visualizer: { newEachSong: i.checked } }) },
     { label: 'Colours', submenu: THEMES.map(([id, name]) => ({ label: name, type: 'radio', checked: s.visualizer.theme === id, click: () => settings.set({ visualizer: { theme: id } }) })) },
     { type: 'separator' },
     { label: 'Quit Undertone', click: () => app.quit() },
@@ -642,6 +708,7 @@ function appInfo() {
     covered: anyCovered(),
     arranging: arrange.active,
     audioProblem,
+    output: media ? media.state.output : null,
     tone,
     visualizer: geo.vis,
   };
@@ -695,7 +762,7 @@ function wireIpc() {
     resolveRegionDefaults();
   });
   ipcMain.handle('media:get', () => ({ ...media.publicState(), cover: media.state.cover, lyrics: lyricState }));
-  ipcMain.on('media:command', (_e, cmd) => media.command(cmd));
+  ipcMain.on('media:command', (_e, cmd, arg) => media.command(cmd, arg));
   ipcMain.handle('app:info', () => appInfo());
   ipcMain.handle('app:set-login', () => ({ packaged: app.isPackaged }));
   ipcMain.handle('wallpaper:get', () => {
@@ -706,6 +773,7 @@ function wireIpc() {
   ipcMain.on('app:action', (e, name, arg) => {
     switch (name) {
       case 'open-settings': return openSettings(arg);
+      case 'open-sound-settings': return shell.openExternal('ms-settings:sound');
       case 'hide-settings': return hideSettings();
       case 'toggle-fullscreen': return toggleFullscreen();
       case 'close-fullscreen': return closeFullscreen();
@@ -744,6 +812,11 @@ function wireIpc() {
     h = Math.ceil(h);
     if (!w || !h || (Math.abs(w - clockBox.w) <= 1 && Math.abs(h - clockBox.h) <= 1)) return;
     clockBox = { w, h };
+    // The first real size: re-anchor a saved clock by its thirds, now that its width is known.
+    if (!clockSettled && !arrange.active) {
+      clockSettled = true;
+      settleClock();
+    }
     applyGeometry('clock');
     arrange.refresh();
   });
@@ -779,6 +852,7 @@ function makeArrange() {
           outline: () => ({ ...geo.vis }),
           place: (r) => {
             geo.vis = { x: r.x, y: r.y, w: r.w, h: r.h };
+            geo.visAway = false;
             applyGeometry('visualizer');
           },
         });
@@ -795,16 +869,19 @@ function makeArrange() {
           },
           place: (r) => {
             geo.clock = { anchor: 'nw', x: r.x + P.x, y: r.y + P.y };
+            geo.clockAway = false;
             applyGeometry('clock');
           },
           settle: settleClock,
           size: () => settings.get().clock.size,
           setSize: (n, corner, point) => {
             geo.clock = { anchor: corner, x: point.x + (corner[1] === 'w' ? P.x : -P.x), y: point.y + (corner[0] === 'n' ? P.y : -P.y) };
+            geo.clockAway = false;
             settings.set({ clock: { size: n } });
           },
           reset: () => {
             geo.clock = defaultClock();
+            geo.clockAway = false;
             settings.set({ clock: { size: 96 } });
             applyGeometry('clock');
           },
@@ -890,8 +967,10 @@ app.whenReady().then(async () => {
     updateTraySoon();
   });
   media.on('cover', (c) => broadcast('media:cover', c));
+  media.on('output', () => changed());
   media.on('track', (t) => {
     refreshLyrics(t);
+    styleForSong(t);
     updateTraySoon();
   });
   media.start();
@@ -923,7 +1002,7 @@ app.whenReady().then(async () => {
   for (const ev of ['display-metrics-changed', 'display-added', 'display-removed']) {
     screen.on(ev, () => {
       if (arrange.active) arrange.end();
-      setTimeout(validateGeo, 300);
+      validateGeoSoon();
     });
   }
   powerMonitor.on('lock-screen', () => Object.values(widgets).forEach((e) => { e.covered = true; pushRun(e.name); }));

@@ -19,6 +19,7 @@ let info = await api.app.info();
 let picture = null;
 const np = new NowPlaying();
 const audio = new AudioTap();
+audio.followOutput(info.output);
 
 // ---------------------------------------------------------------- helpers
 
@@ -624,6 +625,37 @@ async function refreshDevices() {
   renderSources();
 }
 
+/** Outputs playing sound while the default (what System audio hears) is silent; only for System audio. */
+function elsewhere() {
+  const o = info.output;
+  return settings.audio.source === 'system' && o && o.elsewhere && o.elsewhere.length ? o.elsewhere : null;
+}
+
+/** The System audio row names the default output, and says when sound is going somewhere else. */
+function renderOutput() {
+  const o = info.output;
+  const sub = $('#system-output');
+  const text = o && o.name ? `What plays through ${o.name}` : 'What plays through the default output';
+  sub.textContent = text;
+  sub.title = text;
+  const row = $('.source[data-source="system"]');
+  const away = elsewhere();
+  if (away) {
+    row.dataset.state = 'elsewhere';
+    $('#system-elsewhere').textContent = away.length === 1
+      ? `Sound is playing through ${away[0]}, not the default output. Make it the default to see it here.`
+      : 'Sound is playing through other outputs, not the default one. Make one the default to see it here.';
+  } else if (row.dataset.state === 'elsewhere') {
+    delete row.dataset.state;
+  }
+}
+
+// The Sound settings button sits inside the System audio label; don't let it pick the radio.
+$('.source[data-source="system"] [data-action="sound-settings"]').addEventListener('click', (e) => {
+  e.preventDefault();
+  api.app.openSoundSettings();
+});
+
 function renderSources() {
   const list = $('.sources__list');
   const problem = info.audioProblem;
@@ -802,6 +834,7 @@ function renderStatus() {
   if (info.audioProblem) status = 'source-failed';
   else if (info.hidden) status = 'hidden';
   else if (info.covered) status = 'covered';
+  else if (elsewhere()) status = 'elsewhere';
   else if (audio.status !== 'live' || (silentSince && performance.now() - silentSince > 1500)) status = 'silent';
   else if (!np.track || !np.track.title) status = 'idle';
   else status = 'playing';
@@ -821,6 +854,11 @@ function renderStatus() {
     const b = document.createElement('b');
     b.textContent = `Couldn't open ${info.audioProblem.label || 'the input device'}.`;
     el.replaceChildren(b, ' Using System audio.');
+  } else if (status === 'elsewhere') {
+    const away = elsewhere();
+    const b = document.createElement('b');
+    b.textContent = away.length === 1 ? `Sound is playing through ${away[0]}` : 'Sound is playing through other outputs.';
+    $('#status-elsewhere').replaceChildren(b, away.length === 1 ? ', not the default output.' : '');
   } else if (status === 'silent') {
     $('#status-silent').textContent = `Silent. Nothing is coming through ${sourceLabel(settings.audio.source)}.${loop.sample ? ' The preview is playing a sample.' : ''}`;
   }
@@ -834,6 +872,7 @@ $('.statusbar').addEventListener('click', (e) => {
     case 'arrange': return api.app.arrange();
     case 'fullscreen': return api.app.toggleFullscreen();
     case 'open-audio': return selectTab('audio');
+    case 'sound-settings': return api.app.openSoundSettings();
     case 'show-widgets': return api.app.setHidden(false);
     default:
   }
@@ -879,6 +918,7 @@ function applySettings(s) {
   tilePalette();
   for (const tile of tiles) tile.stage.setDensity(s.visualizer.density);
   renderSources();
+  renderOutput();
   renderLyricsPicker(true);
   renderPlayerLyrics(true);
   renderFaceTiles();
@@ -910,7 +950,10 @@ api.app.onInfo((i) => {
   const hotkeysChanged = JSON.stringify(i.hotkeys) !== JSON.stringify(info.hotkeys);
   const problemChanged = JSON.stringify(i.audioProblem) !== JSON.stringify(info.audioProblem);
   const toneChanged = i.tone !== info.tone;
+  const outputChanged = JSON.stringify(i.output) !== JSON.stringify(info.output);
   info = i;
+  audio.followOutput(i.output);
+  if (outputChanged) renderOutput();
   if (hotkeysChanged) renderHotkeys();
   if (problemChanged) renderSources();
   if (toneChanged && picture) {

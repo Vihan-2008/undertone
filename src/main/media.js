@@ -10,7 +10,7 @@ const HELPER = path.join(__dirname, 'media-helper.ps1').replace('app.asar', 'app
 class Media extends EventEmitter {
   constructor() {
     super();
-    this.state = { available: false, track: null, timeline: null, cover: null, error: null };
+    this.state = { available: false, track: null, timeline: null, cover: null, error: null, output: null };
     this.proc = null;
     this.buffer = '';
     this.restarts = 0;
@@ -92,6 +92,7 @@ class Media extends EventEmitter {
           status: msg.status,
           position: msg.position,
           duration: Math.max(0, msg.end - msg.start),
+          canSeek: !!msg.canSeek,
           updatedAt: msg.updated > 0 ? msg.updated + skew : Date.now(),
         };
         break;
@@ -100,6 +101,13 @@ class Media extends EventEmitter {
         this.state.cover = msg.data ? `data:${msg.mime};base64,${msg.data}` : null;
         this.emit('cover', this.state.cover);
         return;
+      case 'output': {
+        // The Windows default output (what System audio hears) and other outputs playing while it is silent.
+        const arr = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+        this.state.output = { id: msg.id || null, name: msg.name || '', loud: !!msg.loud, elsewhere: arr(msg.elsewhere).map(String) };
+        this.emit('output', this.state.output);
+        return;
+      }
       case 'error':
         this.state.error = msg.message;
         console.warn('[media]', msg.message);
@@ -115,7 +123,14 @@ class Media extends EventEmitter {
     return { available, track, timeline, error };
   }
 
-  command(cmd) {
+  command(cmd, arg) {
+    if (cmd === 'seek') {
+      const tl = this.state.timeline;
+      if (!this.proc || !tl || !tl.canSeek || !Number.isFinite(arg)) return;
+      const at = Math.min(Math.max(0, arg), Math.max(0, tl.duration - 1));
+      this.proc.stdin.write(`seek ${Math.round(at * 1000)}\n`);
+      return;
+    }
     if (!['toggle', 'play', 'pause', 'next', 'prev'].includes(cmd)) return;
     if (this.proc) this.proc.stdin.write(cmd + '\n');
   }

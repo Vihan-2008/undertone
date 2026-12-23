@@ -1,13 +1,132 @@
 # Undertone media helper.
 # Reads the Windows media session (the same one behind the volume flyout's
 # media controls) and writes one JSON object per line to stdout.
-# Reads commands from stdin, one per line: toggle | play | pause | next | prev
+# Also watches the audio outputs: which one is the Windows default (System audio
+# is a loopback of that one) and which are playing sound.
+# Reads commands from stdin, one per line: toggle | play | pause | next | prev | seek <milliseconds>
 # Exits when stdin closes (the app quit or crashed).
 
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 [Console]::InputEncoding = [System.Text.Encoding]::UTF8
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
+
+# Core Audio through COM: the default render endpoint and each endpoint's peak meter.
+$audioOk = $true
+try {
+  Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Threading;
+
+namespace UtAudio {
+  [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDeviceEnumeratorCo {}
+
+  [Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IMMDeviceEnumerator {
+    [PreserveSig] int EnumAudioEndpoints(int dataFlow, int stateMask, out IMMDeviceCollection devices);
+    [PreserveSig] int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice device);
+  }
+  [Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IMMDeviceCollection {
+    [PreserveSig] int GetCount(out int count);
+    [PreserveSig] int Item(int index, out IMMDevice device);
+  }
+  [Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IMMDevice {
+    [PreserveSig] int Activate(ref Guid iid, int clsCtx, IntPtr activationParams, [MarshalAs(UnmanagedType.IUnknown)] out object iface);
+    [PreserveSig] int OpenPropertyStore(int access, out IPropertyStore store);
+    [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
+  }
+  [Guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IPropertyStore {
+    [PreserveSig] int GetCount(out int count);
+    [PreserveSig] int GetAt(int i, out PropertyKey key);
+    [PreserveSig] int GetValue(ref PropertyKey key, out PropVariant value);
+  }
+  [Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IAudioMeterInformation {
+    [PreserveSig] int GetPeakValue(out float peak);
+  }
+  [StructLayout(LayoutKind.Sequential)] struct PropertyKey { public Guid fmtid; public int pid; }
+  [StructLayout(LayoutKind.Explicit)] struct PropVariant {
+    [FieldOffset(0)] public short vt;
+    [FieldOffset(8)] public IntPtr p;
+    [FieldOffset(16)] public IntPtr p2;
+  }
+
+  public class Output {
+    public string Id;
+    public string Name;
+    public float Peak;
+    public bool IsDefault;
+  }
+
+  public static class Outputs {
+    [DllImport("ole32.dll")] static extern int PropVariantClear(ref PropVariant pv);
+    static IMMDeviceEnumerator en;
+    static PropertyKey nameKey = new PropertyKey { fmtid = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), pid = 14 };
+
+    // Active render endpoints. Peak is the loudest of three meter reads 15 ms apart.
+    public static List<Output> Read() {
+      if (en == null) en = (IMMDeviceEnumerator)new MMDeviceEnumeratorCo();
+      var list = new List<Output>();
+      string defId = null;
+      IMMDevice def;
+      if (en.GetDefaultAudioEndpoint(0, 1, out def) == 0 && def != null) {
+        def.GetId(out defId);
+        Marshal.ReleaseComObject(def);
+      }
+      IMMDeviceCollection col;
+      if (en.EnumAudioEndpoints(0, 1, out col) != 0 || col == null) return list;
+      int n;
+      col.GetCount(out n);
+      var meters = new List<IAudioMeterInformation>();
+      for (int i = 0; i < n; i++) {
+        IMMDevice d;
+        if (col.Item(i, out d) != 0 || d == null) continue;
+        var o = new Output();
+        string id;
+        d.GetId(out id);
+        o.Id = id;
+        o.IsDefault = id == defId;
+        o.Name = NameOf(d);
+        var iid = typeof(IAudioMeterInformation).GUID;
+        object m;
+        meters.Add(d.Activate(ref iid, 23, IntPtr.Zero, out m) == 0 ? (IAudioMeterInformation)m : null);
+        list.Add(o);
+        Marshal.ReleaseComObject(d);
+      }
+      Marshal.ReleaseComObject(col);
+      for (int k = 0; k < 3; k++) {
+        if (k > 0) Thread.Sleep(15);
+        for (int i = 0; i < list.Count; i++) {
+          float p;
+          if (meters[i] != null && meters[i].GetPeakValue(out p) == 0 && p > list[i].Peak) list[i].Peak = p;
+        }
+      }
+      foreach (var m2 in meters) if (m2 != null) Marshal.ReleaseComObject(m2);
+      return list;
+    }
+
+    static string NameOf(IMMDevice d) {
+      IPropertyStore ps;
+      if (d.OpenPropertyStore(0, out ps) != 0 || ps == null) return "";
+      try {
+        PropVariant v;
+        if (ps.GetValue(ref nameKey, out v) != 0) return "";
+        string s = v.vt == 31 ? Marshal.PtrToStringUni(v.p) : "";
+        PropVariantClear(ref v);
+        return s ?? "";
+      } finally { Marshal.ReleaseComObject(ps); }
+    }
+  }
+}
+'@
+} catch {
+  $audioOk = $false
+}
 
 $asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
     $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and
@@ -83,6 +202,12 @@ $coverTries = 0
 $coverSize = -1
 $trackChangedAt = [DateTime]::UtcNow
 $session = $null
+$outTick = 0
+$outLast = $null
+$outLoud = $false
+$outLoudSeen = $false
+$elseSeen = $false
+$elsewhere = @()
 
 while ($true) {
   # Commands
@@ -98,6 +223,11 @@ while ($true) {
           'pause'  { $null = Await ($session.TryPauseAsync()) ([bool]) }
           'next'   { $null = Await ($session.TrySkipNextAsync()) ([bool]) }
           'prev'   { $null = Await ($session.TrySkipPreviousAsync()) ([bool]) }
+          { $_ -match '^seek \d{1,9}$' } {
+            $ticks = [long]$cmd.Substring(5) * 10000
+            # The player's page has already moved; if the player refused, send the real place again.
+            if (-not (Await ($session.TryChangePlaybackPositionAsync($ticks)) ([bool]))) { $lastTimeline = $null }
+          }
         }
       }
     } catch { Emit @{ type = 'error'; message = "Command '$cmd' failed: $($_.Exception.Message)" } }
@@ -130,11 +260,12 @@ while ($true) {
         }
       }
       $tl = $session.GetTimelineProperties()
-      $tlKey = "$status|$($tl.Position.Ticks)|$($tl.EndTime.Ticks)|$($tl.LastUpdatedTime.UtcTicks)"
+      $canSeek = [bool]$info.Controls.IsPlaybackPositionEnabled
+      $tlKey = "$status|$canSeek|$($tl.Position.Ticks)|$($tl.EndTime.Ticks)|$($tl.LastUpdatedTime.UtcTicks)"
       if ($changed -or $tlKey -ne $lastTimeline) {
         $lastTimeline = $tlKey
         Emit @{
-          type = 'timeline'; status = $status
+          type = 'timeline'; status = $status; canSeek = $canSeek
           position = $tl.Position.TotalSeconds; start = $tl.StartTime.TotalSeconds; end = $tl.EndTime.TotalSeconds
           updated = $tl.LastUpdatedTime.ToUnixTimeMilliseconds(); now = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
         }
@@ -158,6 +289,33 @@ while ($true) {
   } catch {
     Emit @{ type = 'error'; message = $_.Exception.Message }
     $session = $null
+  }
+
+  # Audio outputs, about once a second. Reports the default output, whether it is playing, and
+  # the other outputs that play while the default is silent. Each state needs two reads in a row.
+  $outTick++
+  if ($audioOk -and $outTick % 3 -eq 0) {
+    try {
+      $outs = @([UtAudio.Outputs]::Read())
+      $def = $outs | Where-Object { $_.IsDefault } | Select-Object -First 1
+      # 0.01 (-40 dBFS), the same as the others: some outputs hiss at 0.003-0.004 with nothing
+      # playing, and that must not count as playing or it hides sound on another output.
+      $defLoud = [bool]($def -and $def.Peak -gt 0.01)
+      $others = @($outs | Where-Object { -not $_.IsDefault -and $_.Peak -gt 0.01 } | ForEach-Object { $_.Name } | Sort-Object)
+      $elseNow = (-not $defLoud) -and $others.Count -gt 0
+      if ($defLoud -eq $outLoudSeen) { $outLoud = $defLoud }
+      $outLoudSeen = $defLoud
+      if ($elseNow -and $elseSeen) { $elsewhere = $others }
+      elseif (-not $elseNow -and -not $elseSeen) { $elsewhere = @() }
+      $elseSeen = $elseNow
+      $defId = if ($def) { [string]$def.Id } else { '' }
+      $defName = if ($def) { [string]$def.Name } else { '' }
+      $outKey = "$defId|$outLoud|$($elsewhere -join '|')"
+      if ($outKey -ne $outLast) {
+        $outLast = $outKey
+        Emit @{ type = 'output'; id = $defId; name = $defName; loud = $outLoud; elsewhere = @($elsewhere) }
+      }
+    } catch {}
   }
   Start-Sleep -Milliseconds 350
 }

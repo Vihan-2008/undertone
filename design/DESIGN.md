@@ -117,11 +117,11 @@ Tab changes in settings are instant (no transition).
 
 ### 2.1 Styles
 
-Eleven styles, all free. Value and order used everywhere (grid, tray submenu, `V` key cycle):
+Fourteen styles, all free. Value and order used everywhere (grid, tray submenu, `V` key cycle):
 
 | # | value | Name | Drawing | Density 0 to 100 maps to | Feather into wallpaper |
 |---|---|---|---|---|---|
-| 1 | `bars` | Bars | Vertical bars from the baseline, vertical gradient low to high | 16 to 128 bars | Left and right 8 % |
+| 1 | `bars` | Bars | Vertical bars from the baseline, vertical gradient low to high, with a thin falling cap where each last reached | 16 to 128 bars, fewer when narrow | Left and right 8 % |
 | 2 | `mirror` | Mirror | Bars mirrored about the horizontal centre line, bass in the middle | 12 to 96 bars per side | Left and right 8 % |
 | 3 | `blocks` | Blocks | LED segments, 10 px rows, colour by row height | 12 to 64 columns | Left and right 8 % |
 | 4 | `ring` | Ring | Spokes around a circle, radius 26 % of the short side | 32 to 180 spokes | None needed |
@@ -131,7 +131,10 @@ Eleven styles, all free. Value and order used everywhere (grid, tray submenu, `V
 | 8 | `waterfall` | Waterfall | Scrolling spectrogram, newest row at the bottom | 24 to 128 columns | Left and right 8 %, rows fade to 30 % alpha at the top |
 | 9 | `particles` | Particles | Dots thrown upward by band energy | 60 to 600 particles | Natural |
 | 10 | `terrain` | Terrain | Stacked spectrum lines, oldest at the back | 6 to 24 lines | Left and right 8 %, back lines 35 % alpha |
-| 11 | `meters` | Meters | Left and right VU bars with peak ticks | Not used. The Density row is disabled and its value reads `n/a` | Left and right 8 % |
+| 11 | `groove` | Groove | A record at an angle: each ring is a moment of the song, cut at the label and carried out to the rim in about four seconds | 10 to 34 rings | None needed |
+| 12 | `silk` | Silk | Fine threads tied at both ends, each pulled by one part of the spectrum | 14 to 60 threads | Left and right 8 % |
+| 13 | `stars` | Stars | A drifting sky where each star answers to its own pitch; loud neighbours join with lines | 40 to 190 stars | Left and right 8 % |
+| 14 | `meters` | Meters | Left and right VU bars with peak ticks | Not used. The Density row is disabled and its value reads `n/a` | Left and right 8 % |
 
 "Feather" is an alpha mask on the canvas (`mask-image: linear-gradient(90deg, transparent,
 #000 8%, #000 92%, transparent)`), so there is never a visible box. `mockup.js` contains a rough
@@ -153,6 +156,10 @@ colour), **high** (peaks). Interpolate in sRGB between adjacent stops.
 | `moss` | Moss | `#1F4D2E` | `#6FBF4A` | `#E6F58A` |
 | `sodium` | Sodium | `#5C3B00` | `#F2A413` | `#FFF1B0` |
 | `prism` | Prism | `#2B6BFF` | `#E0457B` | `#FFC94A` |
+| `dusk` | Dusk | `#3A1C71` | `#D0508F` | `#FFB88A` |
+| `glacier` | Glacier | `#1B3A6B` | `#6AA6E8` | `#EAF6FF` |
+| `violet` | Violet | `#2A1466` | `#8A5CF0` | `#E3D0FF` |
+| `neon` | Neon | `#5B16D0` | `#0FB8C9` | `#C8FF5A` |
 | `custom` | Custom | built from `visualizer.customAccent` | | |
 | `cover` | From cover | built from the current cover | | |
 
@@ -298,8 +305,16 @@ the product).
   the work-area edges, a 48 px margin inside each work-area edge, the work area's horizontal and
   vertical centre, and the other widget's edges and centres. `Alt` held disables snapping.
 - Widgets cannot leave the union of the displays; at least 48 px of a widget stays on a display.
-  Snap targets come from the display under the widget's centre. A widget on a display that is
-  later unplugged moves to the primary display's default position.
+  Snap targets come from the display under the widget's centre. While a widget's display is
+  missing (unplugged, or a monitor that drops out while asleep), the widget shows at the primary
+  display's default position but keeps its saved place, and goes back when the display returns.
+  A display is recognised by its id alone, never by its bounds or size: when the primary monitor
+  drops out another takes its place at 0,0, often at the same size, and a widget matched to it
+  would be saved on the wrong monitor. A monitor that comes back with a new id keeps its widgets
+  at the default until they are arranged again.
+- The clock is anchored the way its text aligns (5.1): left edge, centre or right edge by the
+  display third its centre is in, top or bottom by half. It grows from that point, so a clock
+  set in the middle stays centred when its text gets wider or narrower.
 - Keyboard: `Tab` / `Shift+Tab` switch widget. Arrows nudge 1 px, `Shift`+arrows 10 px.
   `Ctrl`+arrows resize 1 px from the bottom-right, `Ctrl+Shift`+arrows 10 px (clock: 2 px of size).
   `C` centre, `R` reset, `Enter` or `Esc` done.
@@ -400,7 +415,9 @@ The move between the two layouts takes 450 ms (`left` on the now column, lyrics 
 
 **Transport.** Three bare glyphs, no circles, no fills: hit area 5.2 vh square, glyph 2.4 vh
 (play / pause 3.2 vh), paper at 82 % alpha, 100 % on hover, 60 % pressed. Focus ring as elsewhere.
-The progress bar is display only (media sessions do not all allow seeking).
+The progress bar can be clicked, dragged, or moved with the arrow keys while focused (5 s; Page keys 30 s),
+and a lyric line can be clicked to jump to it. Only when the player allows seeking (`data-seek="on"`);
+otherwise the bar is display only. A 3 px tick marks the place on hover and focus.
 
 **Fade.** Progress, transport and the keys row are one group (`.player__chrome`). It is visible
 on entry, fades out over 450 ms after 2.5 s without mouse movement (cursor hides too), and fades
@@ -432,7 +449,7 @@ During an instrumental gap of more than 8 s the current line drops to 0.52 until
 | `Space` | Play or pause | Glyph swaps |
 | Left / Right | Previous / next track | |
 | `V` | Next visualizer style | Toast `Visualizer: Mirror` |
-| `C` | Next colours. Order: From cover, Ember, Paper, Tide, Moss, Sodium, Prism, Custom | Toast `Colours: From cover` |
+| `C` | Next colours. Order: From cover, Ember, Paper, Tide, Moss, Sodium, Prism, Dusk, Glacier, Violet, Neon, Custom | Toast `Colours: From cover` |
 | `L` | Lyrics on or off | Layout shifts; toast `Lyrics off` / `Lyrics on` |
 | `Esc` | Leave | 300 ms fade to the desktop |
 
@@ -548,7 +565,7 @@ Always visible, always live, always the real engine.
 | Select | `.select` | Native `<select>`, 28 px, `--ink-2` fill, 1 px `--rule`, chevron at right |
 | Button | `.btn` | 28 px, 12 px side padding, 1 px `--rule-strong` border, transparent; hover `--ink-2`, pressed `--ink-3`. `.btn--quiet`: no border, paper-2 text, paper on hover |
 | Colour well | `.well` + `.hexfield` | 28 px square native colour input, plus a 76 px hex field (Bahnschrift, upper case). Invalid hex: field keeps focus, reverts on blur |
-| Style tile | `.style-tile` | Radio. Thumb 111 x 44 on `--ink-2`, name below (13 px, 20 px line). Selected: 2 px vermilion outline inside the thumb, name in paper. Grid 4 x 111 px, gaps 12 / 8 |
+| Style tile | `.style-tile` | Radio. Thumb 86 x 44 on `--ink-2`, name below (13 px, 20 px line). Selected: 2 px vermilion outline inside the thumb, name in paper. Grid 5 across, 14 tiles in 3 rows, so all show at the default size, gaps 12 / 8 |
 | Face tile | `.face-tile` | Radio. Thumb 152 x 72, same selection rule. Grid 3 x 152 px |
 | Swatch | `.swatch` | Radio. Chip 20 px tall showing the three stops as hard thirds, name below. Selected: 2 px vermilion outline offset 2 px. Grid of 4 |
 | Hotkey | `.hotkey` | Button showing key caps (`kbd`: 1 px border, Bahnschrift 12, 20 px line) |
@@ -606,7 +623,8 @@ and under it the statement, always visible:
 Right column:
 
 - **Source**: a radio list, not a dropdown, so device names are readable and a failed one can carry
-  its own message. First `System audio` with the sub-line `Everything this PC plays`. Then the
+  its own message. First `System audio` with the sub-line `What plays through {default output}`
+  (`What plays through the default output` until the name is known). Then the
   small heading `Input devices` and one radio per device, name on one line with ellipsis and the
   full name in `title`. No devices: `No input devices found.` The list updates live as devices
   come and go.
@@ -619,6 +637,20 @@ input by itself: if the chosen input fails it falls back to System audio.
 Source failed (`data-state="failed"` on the `.source`): under the device name, mark +
 `Couldn't open this device. Using System audio.` + quiet button `Try again`. The radio moves to
 System audio. The status bar repeats it (7.6).
+
+Sound on another output (`data-state="elsewhere"` on the System audio row): System audio is what
+plays through the default output, so an app sending sound to another output (a monitor's speakers,
+say) can't be seen. When the default output is quiet and another output is playing, the row
+shows mark + `Sound is playing through {device}, not the default output. Make it the default to
+see it here.` (several: `Sound is playing through other outputs, not the default one. Make one the
+default to see it here.`) + quiet button `Sound settings`, which opens Windows sound settings.
+It clears by itself when that stops. The source stays System audio, and Settings doesn't open by
+itself for it.
+
+In a problem line the message takes the rest of the line beside the mark and wraps there; the
+quiet button goes under it, its label lined up with the message text.
+
+When the default output changes, System audio follows it at once.
 
 **System.** Picker: **Hotkeys** with the aside `Select one to change it`. Four rows:
 
@@ -658,9 +690,10 @@ One line, 36 px, hairline above. Left: a state glyph and one sentence. Right: tw
 | `silent` | A 14 x 2 px flat line (`--paper-3`) | `Silent. Nothing is coming through System audio.` (source name substituted) | |
 | `source-failed` | `.mark` | **Couldn't open {device}.** Using System audio. | Quiet button `Choose source` opens the Audio tab |
 | `covered` | Flat line | `Paused while a full-size window covers the desktop.` | |
+| `elsewhere` | `.mark` | **Sound is playing through {device}**, not the default output. (several: **Sound is playing through other outputs.**) | Quiet button `Sound settings` |
 | `hidden` | Flat line | `Widgets are hidden.` | Quiet button `Show` |
 
-Priority when several apply: source-failed, hidden, covered, silent, idle, playing.
+Priority when several apply: source-failed, hidden, covered, elsewhere, silent, idle, playing.
 The bar is `role="status"`; changes are announced politely.
 
 ---
@@ -700,7 +733,7 @@ Native Windows menu; nothing to style. Order, types and wording:
 | 7 | `Pause` / `Resume` | Normal | Stops drawing, keeps widgets on screen at their resting state |
 | | separator | | |
 | 8 | `Style` | Submenu, radio | The 11 styles in order |
-| 9 | `Colours` | Submenu, radio | Ember, Paper, Tide, Moss, Sodium, Prism, Custom, From cover |
+| 9 | `Colours` | Submenu, radio | Ember, Paper, Tide, Moss, Sodium, Prism, Dusk, Glacier, Violet, Neon, Custom, From cover |
 | | separator | | |
 | 10 | `Quit Undertone` | Normal | |
 
@@ -732,6 +765,7 @@ by 34 % of that width high.
 | State | Wallpaper | Settings | Full screen | Tray |
 |---|---|---|---|---|
 | No audio detected | Resting baseline on the wallpaper; the settings preview plays a sample on the Visualizer tab, and the status says so | Status `silent`; meter empty at -60 | Visualizer at 25 % | Normal icon |
+| Sound on another output | Resting baseline | Status `elsewhere`; notice on the System audio row | Visualizer at 25 % | Normal icon |
 | Nothing playing (no media session) | Visualizer only, no line | Status `idle` (or `silent`); Lyrics picker `idle` | `Nothing playing` layout | Menu item 1 `Nothing playing` |
 | Lyrics loading | | Lyrics picker `loading` | `Looking up lyrics…` | |
 | Lyrics not found | | Lyrics picker `none` | Notice 4 s, then centred | |
@@ -743,7 +777,7 @@ by 34 % of that width high.
 | First run | Arrange mode | Closed | | Normal icon |
 
 Recovery is always one click from where the problem is shown: `Try again`, `Choose source`,
-`Show`, or selecting the struck-through hotkey.
+`Sound settings`, `Show`, or selecting the struck-through hotkey.
 
 ---
 
@@ -760,8 +794,9 @@ percentage of their range.
 
 | Key | Control | Values | Default | Value text |
 |---|---|---|---|---|
-| `visualizer.style` | Style grid | `bars` `mirror` `blocks` `ring` `wave` `aurora` `orb` `waterfall` `particles` `terrain` `meters` | `bars` | |
-| `visualizer.theme` | Swatches | `ember` `paper` `tide` `moss` `sodium` `prism` `custom` `cover` | `ember` | |
+| `visualizer.style` | Style grid | `bars` `mirror` `blocks` `ring` `wave` `aurora` `orb` `waterfall` `particles` `terrain` `groove` `silk` `stars` `meters` | `bars` | |
+| `visualizer.newEachSong` | Switch, also in the tray | on / off | off | A random other style when the title changes, for the widget and the full-screen player |
+| `visualizer.theme` | Swatches | `ember` `paper` `tide` `moss` `sodium` `prism` `dusk` `glacier` `violet` `neon` `custom` `cover` | `ember` | |
 | `visualizer.customAccent` | Colour well + hex | `#RRGGBB` | `#3B8FD9` | |
 | `visualizer.density` | Slider | 0 to 100, step 1 | 50 | `50` |
 | `audio.sensitivity` | Slider (Visualizer and Audio) | 0 to 200, step 5 | 100 | `100%` |
@@ -800,8 +835,8 @@ percentage of their range.
 | `preview.over` | Segmented (small) | `wallpaper` `dark` `light` | `wallpaper` | |
 | `fullscreen.style` | `V` key only | a style value | `mirror` | |
 | `fullscreen.theme` | `C` key only | a theme value | `cover` | |
-| `widgets.visualizer.bounds` | Arrange mode | `{display, x, y, w, h}` | section 8.3 | |
-| `widgets.clock.position` | Arrange mode | `{display, x, y}` (anchor = nearest corner) | section 8.3 | |
+| `widgets.visualizer.bounds` | Arrange mode | `{display, db, x, y, w, h}` (`db` = that display's bounds when saved) | section 8.3 | |
+| `widgets.clock.position` | Arrange mode | `{display, db, anchor, x, y}` (anchor: `n`/`s` + `w`/`c`/`e`, by thirds) | section 8.3 | |
 
 The mockup's `lyrics.enabled` and `clock.hour24` are shown switched on so the populated states
 are visible; the defaults above are what ships.
